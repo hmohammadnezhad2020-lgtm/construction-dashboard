@@ -145,6 +145,10 @@
     const num = Number(n) || 0;
     return faDigits(Math.round(num).toLocaleString('en-US').replace(/,/g, '٬'));
   }
+  // سال و شناسه‌های عددی بدون جداکننده‌ی هزارگان (۱۴۰۵ نه ۱٬۴۰۵)
+  function faYear(y) {
+    return faDigits(String(Math.round(Number(y) || 0)));
+  }
   function faDec(n, digits = 1) {
     let s = (Number(n) || 0).toFixed(digits);
     s = s.replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1').replace('.', '٫');
@@ -273,7 +277,7 @@
       const [gy, gm, gd] = iso.split('-').map(Number);
       const j = toJalaali(gy, gm, gd);
       if (opts.short) return `${faNum(j.jd)} ${J_MONTHS[j.jm - 1]}`;
-      return `${faNum(j.jd)} ${J_MONTHS[j.jm - 1]} ${faNum(j.jy)}`;
+      return `${faNum(j.jd)} ${J_MONTHS[j.jm - 1]} ${faYear(j.jy)}`;
     } catch (e) {
       return '—';
     }
@@ -1017,7 +1021,7 @@
     const hour = now.getHours();
     const greeting = hour < 12 ? 'صبح بخیر' : hour < 17 ? 'وقت بخیر' : hour < 20 ? 'عصر بخیر' : 'شب بخیر';
     const jT = todayJalali();
-    const todayLabel = `${WEEKDAYS[now.getDay()]} ${faNum(jT.jd)} ${J_MONTHS[jT.jm - 1]} ${faNum(jT.jy)}`;
+    const todayLabel = `${WEEKDAYS[now.getDay()]} ${faNum(jT.jd)} ${J_MONTHS[jT.jm - 1]} ${faYear(jT.jy)}`;
 
     const projects = state.projects;
     const sm = progressSummary(projects);
@@ -1051,25 +1055,28 @@
       </div>
     </section>`;
 
+    const kpiPart = (html, wrap = false) => `<span class="ks${wrap ? ' ks-wrap' : ''}">${html}</span>`;
+    // هر جداکننده به آیتم بعدی چسبیده می‌ماند تا انتهای خط تنها نماند
+    const kpiRow = (...parts) => parts.map((p, i) => (i === 0 ? p : `<span class="ks-unit"><span class="ks-sep" aria-hidden="true">•</span>${p}</span>`)).join('');
     const kpis = [
       {
         label: 'تعداد فعالیت‌ها', value: faNum(total),
-        sub: total ? `<b>${faNum(sm.active)}</b> در حال انجام • <b>${faNum(sm.done)}</b> تکمیل‌شده` : 'هنوز فعالیتی ثبت نشده',
+        sub: total ? kpiRow(kpiPart(`<b>${faNum(sm.active)}</b> در حال انجام`), kpiPart(`<b>${faNum(sm.done)}</b> تکمیل‌شده`)) : 'هنوز فعالیتی ثبت نشده',
         iconName: 'folder', tone: 'teal',
       },
       {
         label: 'میانگین پیشرفت واقعی در برابر برنامه‌ای', value: `${faNum(sm.avgActual)}٪`,
-        sub: total ? `برنامه‌ای: <b>${faNum(sm.avgPlanned)}٪</b> • انحراف ${devText(sm.deviation)}` : 'در انتظار ثبت اولین فعالیت',
+        sub: total ? kpiRow(kpiPart(`برنامه‌ای: <b>${faNum(sm.avgPlanned)}٪</b>`), kpiPart(`انحراف ${devText(sm.deviation)}`)) : 'در انتظار ثبت اولین فعالیت',
         iconName: 'target', tone: 'indigo',
       },
       {
         label: 'تعداد فعالیت‌های دارای تأخیر', value: faNum(delayed),
-        sub: total ? (delayed ? `<b>${faNum(delayedPct)}٪</b> از کل فعالیت‌ها عقب‌تر از برنامه` : 'همه فعالیت‌ها طبق برنامه‌اند') : 'فعالیتی برای بررسی نیست',
+        sub: total ? (delayed ? kpiPart(`<b>${faNum(delayedPct)}٪</b> از کل فعالیت‌ها عقب‌تر از برنامه`, true) : 'همه فعالیت‌ها طبق برنامه‌اند') : 'فعالیتی برای بررسی نیست',
         iconName: 'alert', tone: 'rose',
       },
       {
         label: 'تعداد باقیمانده', value: faNum(sm.remaining),
-        sub: total ? `<b>${faNum(sm.notStarted)}</b> شروع‌نشده • <b>${faNum(sm.onHold)}</b> متوقف • ${faNum(sm.done)} تکمیل‌شده` : 'همه فعالیت‌ها تکمیل خواهد شد',
+        sub: total ? kpiRow(kpiPart(`<b>${faNum(sm.notStarted)}</b> شروع‌نشده`), kpiPart(`<b>${faNum(sm.onHold)}</b> متوقف`), kpiPart(`<b>${faNum(sm.done)}</b> تکمیل‌شده`)) : 'همه فعالیت‌ها تکمیل خواهد شد',
         iconName: 'clock', tone: 'amber',
       },
     ];
@@ -1490,7 +1497,7 @@
       const s = Math.max(ms1, range.start);
       const e = Math.min(ms2, range.end);
       if (e > s) {
-        segments.push({ label: `${J_MONTHS[jm - 1]} ${faNum(jy)}`, left: pctOf(s), width: pctOf(e) - pctOf(s) });
+        segments.push({ label: `${J_MONTHS[jm - 1]} ${faYear(jy)}`, left: pctOf(s), width: pctOf(e) - pctOf(s) });
       }
       if (ms2 >= range.end) break;
       jy = njy;

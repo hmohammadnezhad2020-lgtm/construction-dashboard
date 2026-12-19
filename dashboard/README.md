@@ -54,7 +54,7 @@ dashboard/
 ├── index.html              پوسته برنامه و ناوبری
 ├── styles.css              استایل‌ها، تم روشن/تاریک و واکنش‌گرایی
 ├── app.js                  منطق برنامه (داده، نمودارها، گانت، CSV، مودال‌ها، رویدادها)
-├── sw.js                   سرویس‌ور آفلاین PWA (کش projectyar-v3.0.0)
+├── sw.js                   سرویس‌ور آفلاین PWA (کش projectyar-v3.0.1)
 ├── manifest.json           مانیفست نصب PWA
 ├── .nojekyll               جلوگیری از پردازش Jekyll در GitHub Pages
 ├── assets/fonts/           فونت وزیرمتن (Regular / Medium / Bold)

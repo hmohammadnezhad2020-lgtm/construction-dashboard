@@ -482,8 +482,12 @@ html[data-theme="dark"] .avatar { background: hsl(var(--av-h, 170) 42% 26%); col
 .kpi-label { font-size: 12.5px; font-weight: 600; color: var(--text-2); }
 .kpi-value { font-size: 29px; font-weight: 800; line-height: 1.35; letter-spacing: -0.02em; margin-top: 1px; }
 .kpi-value small { font-size: 14px; font-weight: 700; color: var(--text-3); margin-inline-start: 2px; }
-.kpi-sub { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kpi-sub b { color: var(--tone-ink); font-weight: 700; }
+.kpi-sub { display: block; font-size: 11.5px; color: var(--text-3); margin-top: 4px; line-height: 1.9; white-space: normal; overflow: visible; }
+.kpi-sub .ks { display: inline-block; white-space: nowrap; }
+.kpi-sub .ks-wrap { white-space: normal; text-wrap: balance; }
+.kpi-sub .ks-unit { display: inline-block; white-space: nowrap; }
+.kpi-sub .ks-sep { display: inline-block; margin: 0 4px; opacity: 0.65; }
+.kpi-sub b { color: var(--tone-ink); font-weight: 800; }
 .tone-teal { --tone: var(--teal); --tone-soft: var(--teal-soft); --tone-ink: var(--teal-ink); }
 .tone-indigo { --tone: var(--indigo); --tone-soft: var(--indigo-soft); --tone-ink: var(--indigo-ink); }
 .tone-rose { --tone: var(--rose); --tone-soft: var(--rose-soft); --tone-ink: var(--rose-ink); }
@@ -1033,7 +1037,8 @@ body.modal-open { overflow: hidden; }
   .kpi { padding: 13px 12px; gap: 10px; flex-direction: column; }
   .kpi-icon { width: 40px; height: 40px; border-radius: 12px; }
   .kpi-value { font-size: 23px; }
-  .kpi-sub { font-size: 10.5px; }
+  .kpi-sub { font-size: 10.5px; line-height: 1.85; }
+  .kpi-sub .ks-sep { margin: 0 3px; }
   .hero-actions { width: 100%; }
   .hero-actions .btn { flex: 1; }
   .proj-row-progress .progress { width: 70px; }
@@ -1054,6 +1059,11 @@ body.modal-open { overflow: hidden; }
   .modal-body { padding: 4px 16px 16px; }
   .confirm-body { padding: 4px 16px 4px; }
   .confirm-body .modal-foot { margin-inline: -16px; }
+}
+
+@media (max-width: 360px) {
+  .kpi-sub { font-size: 10px; }
+  .kpi-sub .ks-sep { margin: 0 2px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

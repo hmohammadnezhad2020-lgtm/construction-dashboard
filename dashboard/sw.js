@@ -1,6 +1,6 @@
 /* پروژه‌یار — سرویس‌ور آفلاین (Service Worker)
    نسخه کش را با هر انتشار جدید تغییر دهید تا مرورگر فایل‌های تازه را دریافت کند. */
-const CACHE_VERSION = 'projectyar-v3.0.0';
+const CACHE_VERSION = 'projectyar-v3.0.1';
 const PRECACHE = [
   './',
   './index.html',
