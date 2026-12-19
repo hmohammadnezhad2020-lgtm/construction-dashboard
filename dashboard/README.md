@@ -63,10 +63,14 @@ dashboard/
 
 ## انتشار روی GitHub Pages
 
+نشانی منتشرشده: <https://hmohammadnezhad2020-lgtm.github.io/quiz-project/dashboard/>
+
 مخزن `quiz-project` شامل ورک‌فلو `.github/workflows/deploy-pages.yml` است. پس از push روی شاخه `main`:
 
 1. در GitHub به **Settings → Pages** بروید و در بخش **Build and deployment** گزینه **Source** را روی **GitHub Actions** بگذارید.
 2. ورک‌فلو به‌طور خودکار پوشه `dashboard` را منتشر می‌کند و آدرس سایت در بخش Actions و Pages نمایش داده می‌شود.
+
+> تا زمانی که Source روی حالت پیش‌فرض (سرو از ریشهٔ `main`) باشد، داشبورد از همان مسیر `dashboard/` در دسترس است و سرویس‌ور با دامنهٔ `./dashboard/` کار می‌کند.
 
 ## نسخه و مجوز
 

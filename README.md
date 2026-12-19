@@ -31,6 +31,7 @@ rm -r ../temp
 
 ## اجرای داشبورد
 
+- **نسخهٔ منتشرشده:** <https://hmohammadnezhad2020-lgtm.github.io/quiz-project/dashboard/>
 - **آفلاین و بدون سرور:** فایل `dashboard/index.html` را مستقیماً در مرورگر باز کنید.
 - **با فعال شدن PWA:**
 
@@ -58,6 +59,8 @@ git push -u origin main
 
 1. مخزن خالی `quiz-project` را بسازید (بدون README یا فایل اضافه).
 2. در **Settings → Pages** گزینهٔ **Source** را روی **GitHub Actions** قرار دهید.
-3. آدرس نهایی در قالب `https://<USERNAME>.github.io/quiz-project/` منتشر می‌شود.
+3. آدرس نهایی در قالب `https://<USERNAME>.github.io/quiz-project/dashboard/` منتشر می‌شود.
+
+> در حال حاضر Pages روی حالت سرو از ریشهٔ شاخهٔ `main` است و داشبورد در همان مسیر `dashboard/` قابل دسترسی است.
 
 > فایل `.env` حاوی اطلاعات حساس است و در `.gitignore` قرار دارد؛ پیش از push مطمئن شوید با `git status` در فهرست فایل‌های commit نیست.
