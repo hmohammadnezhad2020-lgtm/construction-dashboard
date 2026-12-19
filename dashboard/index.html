@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="پروژه‌یار: داشبورد فارسی مدیریت پروژه و فرانشیزها با چک‌لیست وظایف، نمودار پیشرفت شعبه‌ها، پشتیبان‌گیری JSON و کارکرد کامل آفلاین.">
+  <meta name="theme-color" content="#0d9488">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="پروژه‌یار">
+  <title>پروژه‌یار | داشبورد مدیریت پروژه و فرانشیز</title>
+
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preload" href="assets/fonts/Vazirmatn-Regular.woff2" as="font" type="font/woff2" crossorigin>
+
+  <script>
+    // اعمال تم ذخیره‌شده پیش از اولین رندر تا از پرش رنگ جلوگیری شود
+    (function () {
+      try {
+        var t = localStorage.getItem('py-theme');
+        if (t !== 'dark' && t !== 'light') {
+          t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) { /* ignore */ }
+    })();
+  </script>
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#view">پرش به محتوای اصلی</a>
+
+  <div class="app" id="app">
+    <!-- نوار کناری -->
+    <aside class="sidebar" id="sidebar" aria-label="ناوبری اصلی">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 512 512" width="26" height="26" fill="none">
+            <rect x="128" y="150" width="64" height="226" rx="20" fill="#fff"/>
+            <rect x="224" y="150" width="64" height="150" rx="20" fill="#fff" fill-opacity=".88"/>
+            <rect x="320" y="150" width="64" height="104" rx="20" fill="#fff" fill-opacity=".7"/>
+            <circle cx="368" cy="372" r="62" fill="#fbbf24"/>
+            <path d="M340 372l20 20 38-42" stroke="#fff" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <strong>پروژه‌یار</strong>
+          <span>مدیریت پروژه و فرانشیز</span>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="بخش‌های داشبورد">
+        <span class="nav-label">فضای کاری</span>
+        <button type="button" class="nav-item" data-view="dashboard">
+          <span class="nav-icon" data-icon="dashboard"></span><span>داشبورد</span>
+        </button>
+        <button type="button" class="nav-item" data-view="franchises">
+          <span class="nav-icon" data-icon="store"></span><span>فرانشیزها</span>
+          <span class="nav-badge" data-badge="franchises">۰</span>
+        </button>
+        <button type="button" class="nav-item" data-view="compare">
+          <span class="nav-icon" data-icon="compare"></span><span>مقایسه شعبه‌ها</span>
+        </button>
+        <button type="button" class="nav-item" data-view="projects">
+          <span class="nav-icon" data-icon="folder"></span><span>پروژه‌ها</span>
+          <span class="nav-badge" data-badge="projects">۰</span>
+        </button>
+        <button type="button" class="nav-item" data-view="tasks">
+          <span class="nav-icon" data-icon="tasks"></span><span>وظایف و چک‌لیست</span>
+          <span class="nav-badge" data-badge="tasks">۰</span>
+        </button>
+
+        <span class="nav-label nav-label-2">سیستم</span>
+        <button type="button" class="nav-item" data-view="settings">
+          <span class="nav-icon" data-icon="settings"></span><span>تنظیمات و داده‌ها</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-note">
+        <span class="sidebar-note-icon" data-icon="cloudOff"></span>
+        <div>
+          <strong>آماده برای کار آفلاین</strong>
+          <p>داده‌ها فقط روی همین دستگاه ذخیره می‌شوند.</p>
+        </div>
+      </div>
+
+      <div class="sidebar-user">
+        <span class="avatar avatar-lg" style="--av-h: 172">حم</span>
+        <div class="sidebar-user-text">
+          <strong>حسین محمدنژاد</strong>
+          <span>مدیر واحد</span>
+        </div>
+      </div>
+    </aside>
+
+    <div class="sidebar-backdrop" id="sidebar-backdrop" data-action="close-sidebar"></div>
+
+    <!-- بخش اصلی -->
+    <div class="main">
+      <header class="topbar">
+        <button type="button" class="icon-btn menu-btn" data-action="toggle-sidebar" aria-label="باز کردن منو" aria-controls="sidebar">
+          <span data-icon="menu"></span>
+        </button>
+
+        <div class="topbar-title">
+          <h1 id="page-title">داشبورد</h1>
+          <p id="page-subtitle">نمای کلی پروژه‌ها، فرانشیزها و بودجه</p>
+        </div>
+
+        <div class="topbar-actions">
+          <form class="global-search" id="global-search" role="search">
+            <span data-icon="search"></span>
+            <input type="search" id="global-search-input" placeholder="جستجوی سریع پروژه‌ها…" aria-label="جستجوی سریع پروژه‌ها" autocomplete="off">
+          </form>
+
+          <span class="net-chip" id="net-chip" role="status" title="وضعیت اتصال اینترنت">آنلاین</span>
+
+          <button type="button" class="icon-btn" id="theme-btn" data-action="toggle-theme" aria-label="تغییر تم روشن و تاریک" title="تغییر تم">
+            <span data-icon="moon"></span>
+          </button>
+
+          <button type="button" class="btn btn-primary" data-action="new-project">
+            <span data-icon="plus"></span><span class="btn-label">پروژه جدید</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="view" id="view" tabindex="-1"></main>
+    </div>
+  </div>
+
+  <!-- ریشه مودال‌ها و اعلان‌ها -->
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root" role="status" aria-live="polite"></div>
+
+  <noscript>
+    <div class="noscript">برای استفاده از داشبورد پروژه‌یار لطفاً جاوااسکریپت مرورگر را فعال کنید.</div>
+  </noscript>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

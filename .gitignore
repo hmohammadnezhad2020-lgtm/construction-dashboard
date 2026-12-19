@@ -1,0 +1,10 @@
+# Environment variables (contain database credentials)
+.env
+.env.*
+!.env.example
+
+# Dependencies / build output
+node_modules/
+.next/
+dist/
+build/
