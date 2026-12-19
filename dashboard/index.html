@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="description" content="پروژه‌یار: داشبورد فارسی مدیریت پروژه و فرانشیزها با چک‌لیست وظایف، نمودار پیشرفت شعبه‌ها، پشتیبان‌گیری JSON و کارکرد کامل آفلاین.">
+  <meta name="description" content="پروژه‌یار: داشبورد فارسی و آفلاین مدیریت پروژه‌ی احداث با واحدها، رشته‌های کاری، پیشرفت برنامه‌ای و واقعی، نمودار S، گانت، پشتیبان‌گیری JSON و واردسازی CSV.">
   <meta name="theme-color" content="#0d9488">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="پروژه‌یار">
-  <title>پروژه‌یار | داشبورد مدیریت پروژه و فرانشیز</title>
+  <title>پروژه‌یار | داشبورد مدیریت پروژه‌ی احداث</title>
 
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg">
@@ -49,7 +49,7 @@
         </span>
         <div class="brand-text">
           <strong>پروژه‌یار</strong>
-          <span>مدیریت پروژه و فرانشیز</span>
+          <span id="brand-sub">مدیریت پروژه‌ی احداث</span>
         </div>
       </div>
 
@@ -59,15 +59,18 @@
           <span class="nav-icon" data-icon="dashboard"></span><span>داشبورد</span>
         </button>
         <button type="button" class="nav-item" data-view="franchises">
-          <span class="nav-icon" data-icon="store"></span><span>فرانشیزها</span>
+          <span class="nav-icon" data-icon="building"></span><span data-nav-group>واحدها</span>
           <span class="nav-badge" data-badge="franchises">۰</span>
         </button>
         <button type="button" class="nav-item" data-view="compare">
-          <span class="nav-icon" data-icon="compare"></span><span>مقایسه شعبه‌ها</span>
+          <span class="nav-icon" data-icon="compare"></span><span data-nav-compare>مقایسه واحدها</span>
         </button>
         <button type="button" class="nav-item" data-view="projects">
-          <span class="nav-icon" data-icon="folder"></span><span>پروژه‌ها</span>
+          <span class="nav-icon" data-icon="hardHat"></span><span>فعالیت‌ها</span>
           <span class="nav-badge" data-badge="projects">۰</span>
+        </button>
+        <button type="button" class="nav-item" data-view="gantt">
+          <span class="nav-icon" data-icon="gantt"></span><span>نمودار گانت</span>
         </button>
         <button type="button" class="nav-item" data-view="tasks">
           <span class="nav-icon" data-icon="tasks"></span><span>وظایف و چک‌لیست</span>
@@ -108,13 +111,13 @@
 
         <div class="topbar-title">
           <h1 id="page-title">داشبورد</h1>
-          <p id="page-subtitle">نمای کلی پروژه‌ها، فرانشیزها و بودجه</p>
+          <p id="page-subtitle">نمای کلی فعالیت‌ها، پیشرفت برنامه‌ای و واقعی و تأخیرها</p>
         </div>
 
         <div class="topbar-actions">
           <form class="global-search" id="global-search" role="search">
             <span data-icon="search"></span>
-            <input type="search" id="global-search-input" placeholder="جستجوی سریع پروژه‌ها…" aria-label="جستجوی سریع پروژه‌ها" autocomplete="off">
+            <input type="search" id="global-search-input" placeholder="جستجوی سریع فعالیت‌ها…" aria-label="جستجوی سریع فعالیت‌ها" autocomplete="off">
           </form>
 
           <span class="net-chip" id="net-chip" role="status" title="وضعیت اتصال اینترنت">آنلاین</span>
@@ -124,7 +127,7 @@
           </button>
 
           <button type="button" class="btn btn-primary" data-action="new-project">
-            <span data-icon="plus"></span><span class="btn-label">پروژه جدید</span>
+            <span data-icon="plus"></span><span class="btn-label">فعالیت جدید</span>
           </button>
         </div>
       </header>
@@ -132,6 +135,10 @@
       <main class="view" id="view" tabindex="-1"></main>
     </div>
   </div>
+
+  <!-- فهرست‌های پیشنهادی برای ورودی‌های فرم -->
+  <datalist id="people-list"></datalist>
+  <datalist id="contractors-list"></datalist>
 
   <!-- ریشه مودال‌ها و اعلان‌ها -->
   <div id="modal-root"></div>

@@ -1249,3 +1249,270 @@ body.modal-open { overflow: hidden; }
   .topbar .menu-btn { display: inline-flex; }
 }
 .breakdown-grid > * { min-width: 0; }
+
+/* ==========================================================================
+   افزوده‌های نسخه ۳: مدیریت پروژه‌ی احداث (فعالیت‌ها، نمودار S، گانت، CSV)
+   ========================================================================== */
+.chart-span-2 { grid-column: 1 / -1; }
+
+/* ---------- برچسب انحراف ---------- */
+.dev-pill {
+  display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+  padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 800;
+  white-space: nowrap; direction: ltr; line-height: 1.7;
+}
+.dev-pill.is-neg { background: var(--rose-soft); color: var(--rose-ink); }
+.dev-pill.is-pos { background: var(--green-soft); color: var(--green-ink); }
+.dev-pill.is-zero { background: var(--slate-soft); color: var(--slate-ink); }
+
+/* ---------- چیپ رشته‌ی کاری ---------- */
+.disc-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 7px;
+  font-size: 11px; font-weight: 700; white-space: nowrap;
+  background: color-mix(in srgb, var(--dc, var(--primary)) 12%, transparent); color: var(--text-2);
+}
+.disc-chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dc, var(--primary)); }
+
+/* ---------- نمودارهای میله‌ای دوگانه (برنامه‌ای / واقعی) ---------- */
+.pb-list { display: flex; flex-direction: column; gap: 13px; }
+.pb-row {
+  display: grid; grid-template-columns: minmax(118px, 1.15fr) minmax(0, 2.2fr) auto;
+  align-items: center; gap: 12px;
+}
+.pb-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pb-name .dot { width: 10px; height: 10px; border-radius: 4px; flex-shrink: 0; }
+.pb-name > div { min-width: 0; }
+.pb-name strong { display: block; font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-name span { display: block; font-size: 11px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-bars { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.pb-line { display: grid; grid-template-columns: 42px minmax(0, 1fr) 36px; align-items: center; gap: 7px; }
+.pb-tag { font-size: 10.5px; font-weight: 600; color: var(--text-3); white-space: nowrap; }
+.pb-track { height: 7px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.pb-track > i { display: block; height: 100%; border-radius: inherit; min-width: 0; transition: width 0.6s cubic-bezier(0.2, 0.7, 0.3, 1); }
+.pb-track > i.is-planned { background: linear-gradient(90deg, #818cf8, #4f46e5); }
+.pb-track > i.is-actual { background: linear-gradient(90deg, var(--pc, var(--primary)), color-mix(in srgb, var(--pc, var(--primary)) 62%, #fff)); }
+.pb-line b { font-size: 11.5px; font-weight: 800; text-align: left; white-space: nowrap; direction: rtl; }
+.pb-side { display: flex; align-items: center; justify-content: flex-end; min-width: 46px; }
+
+/* ---------- نمودار S ---------- */
+.sc-wrap { display: flex; flex-direction: column; gap: 10px; }
+.sc-legend { display: flex; align-items: center; gap: 7px 16px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-2); font-weight: 600; }
+.sc-key { display: inline-flex; align-items: center; gap: 6px; }
+.sc-key b { color: var(--text); font-weight: 800; }
+.sc-key-line { display: inline-block; width: 24px; height: 0; border-top: 3px solid #6366f1; border-radius: 3px; }
+.sc-key-line.is-planned { border-top-style: dashed; border-top-color: #6366f1; }
+.sc-key-line.is-actual { border-top-color: #0d9488; }
+.sc-key-line.is-today { border-top: 2px dashed #f43f5e; }
+.sc-svg-wrap { width: 100%; overflow-x: auto; }
+.sc-svg { width: 100%; height: auto; min-width: 560px; display: block; }
+.sc-grid { stroke: var(--border); stroke-width: 1; opacity: 0.85; }
+.sc-axis { font-family: inherit; font-size: 10.5px; fill: var(--text-3); font-weight: 600; }
+.sc-line-planned { fill: none; stroke: #6366f1; stroke-width: 2.5; stroke-dasharray: 7 5; stroke-linecap: round; stroke-linejoin: round; }
+.sc-line-actual { fill: none; stroke: #0d9488; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.sc-today { stroke: #f43f5e; stroke-width: 1.5; stroke-dasharray: 4 4; }
+.sc-today-txt { font-family: inherit; font-size: 10.5px; font-weight: 700; fill: var(--rose-ink); }
+.sc-dot-a { fill: #0d9488; stroke: var(--surface); stroke-width: 1.5; }
+
+/* ---------- کارت فعالیت (ویو فعالیت‌ها) ---------- */
+.act-badges { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+.act-card { gap: 11px; }
+.act-card h3 { font-size: 15px; line-height: 1.7; }
+.act-card .project-meta { gap: 6px 8px; }
+.act-dates {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 7px;
+}
+.act-dates > div {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0;
+  padding: 7px 9px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
+}
+.act-dates span { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; color: var(--text-3); }
+.act-dates b { font-size: 11.5px; font-weight: 700; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.act-progress {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 10px 11px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border);
+}
+.ap-row { display: grid; grid-template-columns: 88px minmax(0, 1fr) 36px; align-items: center; gap: 8px; }
+.ap-label { font-size: 11px; font-weight: 600; color: var(--text-3); white-space: nowrap; }
+.ap-row .progress { height: 7px; }
+.progress.is-planned > i { background: linear-gradient(90deg, #818cf8, #4f46e5); }
+.progress.is-actual > i { background: linear-gradient(90deg, var(--pc, var(--primary)), color-mix(in srgb, var(--pc, var(--primary)) 62%, #fff)); }
+.ap-row b { font-size: 11.5px; font-weight: 800; text-align: left; white-space: nowrap; }
+.ap-dev { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 11px; color: var(--text-3); padding-top: 2px; }
+.ap-warn {
+  display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 99px;
+  font-size: 10.5px; font-weight: 800; background: var(--rose-soft); color: var(--rose-ink);
+}
+.act-foot-left { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
+.act-card .project-actions .btn-soft { padding: 0 9px; }
+
+/* برجسته‌سازی فعالیت‌های دارای تأخیر (قرمز) */
+.project-card.is-delayed {
+  border-color: color-mix(in srgb, var(--rose) 55%, var(--border));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rose-soft) 42%, var(--surface)) 0%, var(--surface) 44%);
+  box-shadow: 0 14px 30px -22px var(--rose);
+}
+.project-card.is-delayed:hover { border-color: var(--rose); }
+.project-card.is-delayed::before { background: linear-gradient(90deg, #ef4444, #fb923c); }
+.project-card.is-delayed h3 { color: var(--rose-ink); }
+.act-card.is-delayed .ap-warn { background: var(--rose); color: #fff; }
+
+/* ---------- مقایسه: میله‌های دوگانه و ردیف تأخیر ---------- */
+.compare-table tr.row-delayed td { background: color-mix(in srgb, var(--rose-soft) 34%, transparent); }
+.compare-table tr.row-delayed:hover td { background: color-mix(in srgb, var(--rose-soft) 55%, transparent); }
+.compare-bars.dual { height: 238px; }
+.compare-bars.dual .cb-col { gap: 6px; }
+.compare-bars.dual .cb-duo { display: flex; align-items: stretch; gap: 6px; flex: 1; width: 100%; min-height: 0; }
+.cb-single { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.cb-single .cb-val { font-size: 10.5px; font-weight: 800; }
+.cb-single .cb-track {
+  width: 100%; max-width: 30px; flex: 1; display: flex; align-items: flex-end; justify-content: center;
+  background: linear-gradient(to top, var(--surface-3), transparent 85%); border-radius: 8px 8px 4px 4px; overflow: hidden;
+}
+.cb-fill.is-planned { background: linear-gradient(180deg, #a5b4fc, #6366f1); }
+.breakdown-item.bd-act { padding: 3px 5px; margin-inline: -5px; border-radius: 7px; }
+.breakdown-item.is-delayed { background: color-mix(in srgb, var(--rose-soft) 55%, transparent); }
+.breakdown-item.is-delayed .name { color: var(--rose-ink); font-weight: 700; }
+.bd-vals { font-size: 11px; font-weight: 600; color: var(--text-3); white-space: nowrap; }
+.bd-vals b { color: var(--text); font-weight: 800; }
+
+/* ---------- نمودار گانت ---------- */
+.gantt-card { display: flex; flex-direction: column; gap: 14px; }
+.gantt-scroll { overflow-x: auto; padding-bottom: 4px; }
+.gantt-inner { min-width: 900px; display: flex; flex-direction: column; gap: 8px; }
+.gantt-head, .gantt-row {
+  display: grid; grid-template-columns: 272px minmax(0, 1fr); gap: 12px; align-items: center;
+}
+.gantt-corner {
+  display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: var(--text-3);
+  padding: 4px 2px;
+}
+.gantt-months {
+  position: relative; height: 30px; direction: ltr;
+  border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden;
+}
+.gantt-month {
+  position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center;
+  border-inline-start: 1px solid var(--border); font-size: 10.5px; font-weight: 700; color: var(--text-2);
+  white-space: nowrap; overflow: hidden; direction: rtl;
+}
+.gantt-head-today {
+  position: absolute; top: 0; bottom: 0; display: inline-flex; align-items: center; padding: 0 4px;
+  font-size: 10px; font-weight: 800; color: var(--rose-ink); white-space: nowrap;
+  transform: translateX(-50%); direction: rtl; pointer-events: none;
+}
+.gantt-body { display: flex; flex-direction: column; gap: 6px; }
+.gantt-row {
+  padding: 7px 0; border-radius: 12px; border-bottom: 1px dashed var(--border);
+}
+.gantt-row:last-child { border-bottom: 0; }
+.gantt-row.is-delayed { background: color-mix(in srgb, var(--rose-soft) 32%, transparent); }
+.gantt-info {
+  display: flex; flex-direction: column; gap: 3px; align-items: flex-start; text-align: right;
+  min-width: 0; padding: 4px 8px; border: 0; border-radius: 9px; background: transparent; cursor: pointer;
+  font-family: inherit; color: inherit; transition: background 0.15s ease;
+}
+.gantt-info:hover { background: var(--surface-2); }
+.gi-title { display: flex; align-items: center; gap: 6px; max-width: 100%; font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gi-title .dot { width: 8px; height: 8px; border-radius: 3px; flex-shrink: 0; }
+.gi-sub { font-size: 10.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.gi-tags { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.gi-tags .badge, .gi-tags .chip { padding: 1px 6px; font-size: 10px; }
+.gantt-track {
+  position: relative; direction: ltr; height: 48px; border-radius: 10px;
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+  border: 1px solid var(--border);
+}
+.gantt-row.is-delayed .gantt-track { border-color: color-mix(in srgb, var(--rose) 42%, var(--border)); }
+.gantt-today {
+  position: absolute; top: -1px; bottom: -1px; width: 0; z-index: 2;
+  border-inline-start: 2px dashed #f43f5e; pointer-events: none;
+}
+.gantt-bar {
+  position: absolute; display: block; border-radius: 6px; overflow: hidden; z-index: 1;
+  font-family: inherit;
+}
+.gantt-bar > i {
+  display: flex; align-items: center; justify-content: center; height: 100%; padding: 0 4px;
+  font-style: normal; font-size: 9.5px; font-weight: 700; white-space: nowrap; overflow: hidden;
+  direction: rtl;
+}
+.gantt-bar.bar-planned {
+  top: 8px; height: 11px; background: color-mix(in srgb, #6366f1 18%, var(--surface));
+  border: 1px solid color-mix(in srgb, #6366f1 55%, var(--border));
+}
+.gantt-bar.bar-planned > i { color: #4338ca; }
+html[data-theme="dark"] .gantt-bar.bar-planned > i { color: #c7d2fe; }
+.gantt-bar.bar-actual {
+  bottom: 8px; height: 14px;
+  background: linear-gradient(90deg, var(--pc, var(--primary)), color-mix(in srgb, var(--pc, var(--primary)) 62%, #fff));
+  box-shadow: 0 6px 14px -10px var(--pc, var(--primary));
+}
+.gantt-bar.bar-actual > i { color: #fff; }
+.gantt-bar.bar-actual.is-delayed { background: linear-gradient(90deg, #e11d48, #fb7185); box-shadow: 0 6px 14px -10px #e11d48; }
+.gantt-nostart {
+  position: absolute; bottom: 10px; font-size: 10px; font-weight: 700; color: var(--text-3);
+  white-space: nowrap; direction: rtl; padding: 0 2px;
+}
+.gantt-legend {
+  display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap;
+  padding-top: 12px; border-top: 1px dashed var(--border); font-size: 11.5px; color: var(--text-2);
+}
+.gantt-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.gantt-legend .gl { display: inline-block; width: 20px; height: 9px; border-radius: 4px; }
+.gantt-legend .gl.planned { background: color-mix(in srgb, #6366f1 20%, var(--surface)); border: 1px solid #6366f1; }
+.gantt-legend .gl.actual { background: linear-gradient(90deg, #0d9488, #5eead4); }
+.gantt-legend .gl.delayed { background: linear-gradient(90deg, #e11d48, #fb7185); }
+.gantt-legend .gl.today-line { width: 0; height: 14px; border-inline-start: 2px dashed #f43f5e; border-radius: 0; }
+
+/* ---------- تنظیمات: نام گروه‌بندی، CSV ---------- */
+.settings-wide { grid-column: 1 / -1; }
+.preset-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.preset-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  min-width: 96px; padding: 8px 14px; border-radius: 13px;
+  border: 1.5px solid var(--border); background: var(--surface-2); color: var(--text-2);
+  font-family: inherit; cursor: pointer; transition: all 0.16s ease;
+}
+.preset-btn b { font-size: 13px; font-weight: 800; }
+.preset-btn small { font-size: 10.5px; color: var(--text-3); font-weight: 600; }
+.preset-btn:hover { border-color: var(--primary); color: var(--primary-ink); }
+.preset-btn.active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-ink); box-shadow: 0 8px 20px -14px var(--primary); }
+.preset-btn.active small { color: var(--primary-ink); opacity: 0.8; }
+.gl-form { display: flex; flex-direction: column; gap: 10px; }
+.gl-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: start; }
+.gl-save { height: 40px; margin-top: 22px; white-space: nowrap; }
+.gl-preview { font-size: 12px; font-weight: 600; color: var(--text-2); background: var(--surface-2); border: 1px dashed var(--border); border-radius: 10px; padding: 8px 11px; line-height: 1.9; }
+.gl-note { display: flex; align-items: flex-start; gap: 6px; font-size: 11.5px; color: var(--text-3); line-height: 1.8; }
+.gl-note [data-icon] { flex-shrink: 0; margin-top: 2px; }
+
+.csv-hint {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 13px 14px; border-radius: 13px; background: var(--surface-2); border: 1px dashed var(--border);
+}
+.csv-hint strong { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 800; color: var(--text-2); }
+.csv-hint strong [data-icon] { color: var(--primary-ink); }
+.csv-hint p { font-size: 11.5px; color: var(--text-2); line-height: 1.9; }
+.csv-cols { display: flex; flex-wrap: wrap; gap: 5px; }
+.csv-cols .chip { background: var(--surface); border: 1px solid var(--border); font-size: 10.5px; padding: 3px 8px; }
+
+/* ---------- واکنش‌گرایی افزوده‌های نسخه ۳ ---------- */
+@media (max-width: 900px) {
+  .gl-fields { grid-template-columns: 1fr 1fr; }
+  .gl-save { grid-column: 1 / -1; margin-top: 0; justify-self: flex-start; }
+}
+@media (max-width: 600px) {
+  .pb-row { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; }
+  .pb-name { grid-column: 1 / -1; }
+  .pb-side { min-width: 42px; }
+  .ap-row { grid-template-columns: 78px minmax(0, 1fr) 34px; }
+  .gl-fields { grid-template-columns: 1fr; }
+  .preset-btn { min-width: 82px; flex: 1; }
+  .gantt-head, .gantt-row { grid-template-columns: 210px minmax(0, 1fr); gap: 8px; }
+  .gantt-inner { min-width: 760px; }
+  .compare-bars.dual { height: 210px; gap: 6px; }
+}
+
+/* ---------- اصلاح سرریز افقی نمودارها در موبایل ---------- */
+.charts-grid > *, .dash-grid > *, .kpi-grid > * { min-width: 0; }
+.sc-svg-wrap { max-width: 100%; }
+.card, .charts-grid, .dash-grid { max-width: 100%; }

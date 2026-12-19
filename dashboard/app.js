@@ -1,5 +1,5 @@
 /* ==========================================================================
-   پروژه‌یار — داشبورد مدیریت پروژه و فرانشیز (تک‌صفحه‌ای، فارسی، کاملاً آفلاین)
+   پروژه‌یار — داشبورد مدیریت پروژه‌ی احداث (تک‌صفحه‌ای، فارسی، کاملاً آفلاین)
    HTML + CSS + JavaScript خالص؛ بدون سرور، بدون بیلد و بدون کتابخانه خارجی.
    داده‌ها در localStorage مرورگر ذخیره می‌شوند.
    ========================================================================== */
@@ -9,19 +9,38 @@
   /* ========================================================================
      ۱) ثابت‌ها و پیکربندی
      ======================================================================== */
-  const STORAGE_KEY = 'py-data-v2';
+  const STORAGE_KEY = 'py-data-v3';
   const THEME_KEY = 'py-theme';
-  const APP_VERSION = '2.0.0';
-  const DATA_VERSION = 2;
+  const APP_VERSION = '3.0.0';
+  const DATA_VERSION = 3;
 
   const PROJECT_STATUSES = [
-    { id: 'pending', label: 'در انتظار', badge: 'slate', color: '#64748b' },
+    { id: 'notstarted', label: 'شروع‌نشده', badge: 'slate', color: '#64748b' },
     { id: 'active', label: 'در حال انجام', badge: 'blue', color: '#3b82f6' },
     { id: 'done', label: 'تکمیل', badge: 'green', color: '#10b981' },
     { id: 'onhold', label: 'متوقف', badge: 'amber', color: '#f59e0b' },
   ];
   const PROJECT_STATUS_MAP = Object.fromEntries(PROJECT_STATUSES.map((s) => [s.id, s]));
-  const PROJECT_STATUS_ORDER = { active: 0, pending: 1, onhold: 2, done: 3 };
+  const PROJECT_STATUS_ORDER = { active: 0, notstarted: 1, onhold: 2, done: 3 };
+
+  const DISCIPLINES = [
+    { id: 'civil', label: 'عمران', color: '#0d9488' },
+    { id: 'mechanical', label: 'مکانیکال', color: '#4f46e5' },
+    { id: 'piping', label: 'لوله‌کشی', color: '#0284c7' },
+    { id: 'electrical', label: 'برق', color: '#d97706' },
+    { id: 'instrumentation', label: 'ابزار دقیق', color: '#7c3aed' },
+    { id: 'painting', label: 'رنگ و عایق', color: '#db2777' },
+    { id: 'precommissioning', label: 'پیش‌راه‌اندازی', color: '#059669' },
+  ];
+  const DISCIPLINE_MAP = Object.fromEntries(DISCIPLINES.map((d) => [d.id, d]));
+
+  const DEFAULT_GROUP_LABEL = { singular: 'واحد', plural: 'واحدها' };
+  const GROUP_LABEL_PRESETS = [
+    { singular: 'واحد', plural: 'واحدها' },
+    { singular: 'ناحیه', plural: 'ناحیه‌ها' },
+    { singular: 'رشته', plural: 'رشته‌ها' },
+    { singular: 'پیمانکار', plural: 'پیمانکاران' },
+  ];
 
   const TASK_STATUSES = [
     { id: 'todo', label: 'انجام‌نشده', badge: 'slate' },
@@ -43,15 +62,6 @@
 
   const J_MONTHS = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
   const WEEKDAYS = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه', 'شنبه'];
-
-  const PAGE_META = {
-    dashboard: { title: 'داشبورد', sub: 'نمای کلی پروژه‌ها، فرانشیزها و بودجه' },
-    franchises: { title: 'فرانشیزها', sub: 'مدیریت شعبه‌ها و فرانشیزهای تحت پوشش' },
-    compare: { title: 'مقایسه شعبه‌ها', sub: 'مقایسه عملکرد و پیشرفت فرانشیزها' },
-    projects: { title: 'پروژه‌ها', sub: 'مدیریت پروژه‌ها، بودجه و درصد پیشرفت' },
-    tasks: { title: 'وظایف و چک‌لیست', sub: 'پیگیری وظایف پروژه‌ها به‌صورت چک‌لیستی' },
-    settings: { title: 'تنظیمات و داده‌ها', sub: 'ظاهر، پشتیبان‌گیری JSON و اطلاعات برنامه' },
-  };
 
   /* ========================================================================
      ۲) آیکون‌ها (SVG درون‌خطی، الهام‌گرفته از Lucide)
@@ -94,6 +104,13 @@
     smartphone: '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
     palette: '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
     inbox: '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+    calendar: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
+    chevronLeft: '<path d="m15 18-6-6 6-6"/>',
+    gantt: '<rect x="3" y="4" width="8" height="4" rx="1"/><rect x="10" y="10" width="11" height="4" rx="1"/><rect x="6" y="16" width="9" height="4" rx="1"/>',
+    hardHat: '<path d="M2 18a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v2z"/><path d="M10 10V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5"/><path d="M4 15v-3a6 6 0 0 1 6-6"/><path d="M14 6a6 6 0 0 1 6 6v3"/>',
+    building: '<rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/>',
+    tag: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
+    fileSpreadsheet: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/>',
   };
 
   function icon(name, size = 18, strokeWidth = 2) {
@@ -280,94 +297,146 @@
   function seedData() {
     const d = (n) => addDays(n);
     const ago = (hours) => new Date(Date.now() - hours * 3600000).toISOString();
+    const settings = { groupLabel: { ...DEFAULT_GROUP_LABEL } };
 
+    // سناریوی نمونه: پروژه‌ی احداث مجتمع مسکونی–تجاری «آفتاب» با ۵ واحد و ۷ رشته‌ی کاری
     const franchises = [
-      { id: 'f1', name: 'فرانشیز مرکزی تهران', code: 'THR-01', city: 'تهران', manager: 'حسین محمدنژاد', phone: '۰۲۱-۸۸۷۷۶۶۵۵', color: '#0d9488', openedAt: d(-920), description: 'دفتر مرکزی و شعبه اصلی برند؛ متولی پروژه‌های استراتژیک و توسعه فناوری.', createdAt: ago(920 * 24) },
-      { id: 'f2', name: 'فرانشیز اصفهان', code: 'ISF-02', city: 'اصفهان', manager: 'سارا احمدی', phone: '۰۳۱-۳۶۶۵۵۴۴۳', color: '#4f46e5', openedAt: d(-430), description: 'شعبه فعال در حوزه دیجیتال مارکتینگ و خدمات مشتریان منطقه مرکزی.', createdAt: ago(430 * 24) },
-      { id: 'f3', name: 'فرانشیز مشهد', code: 'MHD-03', city: 'مشهد', manager: 'رضا کریمی', phone: '۰۵۱-۳۸۴۴۳۳۲۲', color: '#db2777', openedAt: d(-215), description: 'شعبه در حال گسترش با تمرکز بر عملیات، زیرساخت و آموزش آنلاین.', createdAt: ago(215 * 24) },
-      { id: 'f4', name: 'فرانشیز شیراز', code: 'SYZ-04', city: 'شیراز', manager: 'مریم موسوی', phone: '۰۷۱-۳۲۲۱۱۴۴۸', color: '#d97706', openedAt: d(-95), description: 'شعبه تازه‌تأسیس با تمرکز بر توسعه بازار جنوب و پیاده‌سازی CRM فروش.', createdAt: ago(95 * 24) },
+      { id: 'f1', name: 'واحد مسکونی A', code: 'BLK-A', city: 'تهران', manager: 'امیر حسینی', phone: '۰۲۱-۸۸۷۷۶۶۵۵', color: '#0d9488', openedAt: d(-390), description: 'برج مسکونی ۱۲ طبقه در ضلع شمالی مجتمع؛ در مرحله اسکلت و تأسیسات.', createdAt: ago(390 * 24) },
+      { id: 'f2', name: 'واحد مسکونی B', code: 'BLK-B', city: 'تهران', manager: 'سارا احمدی', phone: '۰۲۱-۸۸۷۷۶۶۴۴', color: '#4f46e5', openedAt: d(-350), description: 'برج مسکونی ۱۰ طبقه در ضلع شرقی؛ هماهنگ با برنامه‌ی برج A.', createdAt: ago(350 * 24) },
+      { id: 'f3', name: 'واحد تجاری', code: 'COM-C', city: 'تهران', manager: 'رضا کریمی', phone: '۰۲۱-۸۸۷۷۶۶۳۳', color: '#db2777', openedAt: d(-320), description: 'پلاک‌های تجاری طبقه همکف و اول با نمای شیشه‌ای و نورپردازی نما.', createdAt: ago(320 * 24) },
+      { id: 'f4', name: 'واحد اداری', code: 'OFF-D', city: 'تهران', manager: 'نگار رضایی', phone: '۰۲۱-۸۸۷۷۶۶۲۲', color: '#d97706', openedAt: d(-300), description: 'دفاتر اداری طبقات بالا، سالن کنفرانس و اتاق سرور.', createdAt: ago(300 * 24) },
+      { id: 'f5', name: 'محوطه و پارکینگ', code: 'SIT-E', city: 'تهران', manager: 'مریم موسوی', phone: '۰۲۱-۸۸۷۷۶۶۱۱', color: '#0284c7', openedAt: d(-280), description: 'پارکینگ طبقاتی، معابر، محوطه‌سازی و تأسیسات مشاعات مجتمع.', createdAt: ago(280 * 24) },
     ];
 
+    const P = (id, title, franchiseId, discipline, contractor, manager, ps, pe, as, ae, pp, ap, status, description) => ({
+      id, title, franchiseId, discipline, contractor, manager,
+      plannedStart: d(ps), plannedEnd: d(pe),
+      actualStart: as == null ? '' : d(as), actualEnd: ae == null ? '' : d(ae),
+      plannedProgress: pp, actualProgress: ap, status, description,
+      createdAt: ago(Math.max(10, -ps) * 24),
+    });
+
     const projects = [
-      { id: 'p1', title: 'راه‌اندازی فروشگاه آنلاین دیجی‌مارکت', franchiseId: 'f1', manager: 'حسین محمدنژاد', startDate: d(-60), endDate: d(25), budget: 850000000, progress: 65, status: 'active', description: 'طراحی و پیاده‌سازی فروشگاه اینترنتی با درگاه پرداخت و پنل فروشندگان.', createdAt: ago(60 * 24) },
-      { id: 'p2', title: 'بازطراحی وب‌سایت شرکتی', franchiseId: 'f1', manager: 'مریم موسوی', startDate: d(-30), endDate: d(-3), budget: 320000000, progress: 45, status: 'active', description: 'به‌روزرسانی هویت بصری، معماری محتوا و تجربه کاربری وب‌سایت رسمی.', createdAt: ago(30 * 24) },
-      { id: 'p3', title: 'استقرار سیستم انبار هوشمند', franchiseId: 'f1', manager: 'حسین محمدنژاد', startDate: d(-150), endDate: d(-20), budget: 480000000, progress: 100, status: 'done', description: 'پیاده‌سازی سامانه مدیریت انبار و اتصال بارکدخوان‌ها در شعبه مرکزی.', createdAt: ago(150 * 24) },
-      { id: 'p4', title: 'نوسازی تجهیزات فروشگاه مرکزی', franchiseId: 'f1', manager: 'رضا کریمی', startDate: d(-90), endDate: d(10), budget: 600000000, progress: 35, status: 'onhold', description: 'تعویض تجهیزات قدیمی صندوق و قفسه‌ها؛ موقتاً به دلیل بررسی بودجه متوقف شده است.', createdAt: ago(90 * 24) },
-      { id: 'p5', title: 'اپلیکیشن موبایل سلامت همراه', franchiseId: 'f2', manager: 'سارا احمدی', startDate: d(-40), endDate: d(50), budget: 1200000000, progress: 52, status: 'active', description: 'اپلیکیشن پیگیری سلامت، یادآور دارو و اتصال به پرونده الکترونیک سلامت.', createdAt: ago(40 * 24) },
-      { id: 'p6', title: 'کمپین بازاریابی پاییزه', franchiseId: 'f2', manager: 'نگار رضایی', startDate: d(-70), endDate: d(-15), budget: 180000000, progress: 100, status: 'done', description: 'اجرای کمپین چندکاناله در شبکه‌های اجتماعی و گزارش عملکرد کامل.', createdAt: ago(70 * 24) },
-      { id: 'p7', title: 'راه‌اندازی باشگاه مشتریان', franchiseId: 'f2', manager: 'سارا احمدی', startDate: d(5), endDate: d(75), budget: 400000000, progress: 0, status: 'pending', description: 'طراحی سطوح باشگاه مشتریان، قوانین امتیازدهی و باشگاه وفاداری.', createdAt: ago(6 * 24) },
-      { id: 'p8', title: 'مهاجرت زیرساخت به ابر', franchiseId: 'f3', manager: 'رضا کریمی', startDate: d(-100), endDate: d(-6), budget: 560000000, progress: 40, status: 'onhold', description: 'انتقال سرورها و پایگاه داده به زیرساخت ابری؛ در انتظار تأیید نهایی.', createdAt: ago(100 * 24) },
-      { id: 'p9', title: 'پلتفرم آموزش آنلاین دانا', franchiseId: 'f3', manager: 'نگار رضایی', startDate: d(-50), endDate: d(12), budget: 740000000, progress: 78, status: 'active', description: 'پلتفرم برگزاری دوره‌های آنلاین با پنل مدرس و فروش اشتراک.', createdAt: ago(50 * 24) },
-      { id: 'p10', title: 'راه‌اندازی خط تولید محصول جدید', franchiseId: 'f3', manager: 'رضا کریمی', startDate: d(-20), endDate: d(35), budget: 950000000, progress: 30, status: 'active', description: 'انتخاب تأمین‌کننده، تدوین برنامه تولید و راه‌اندازی خط تولید محصول جدید.', createdAt: ago(20 * 24) },
-      { id: 'p11', title: 'توسعه بازار منطقه جنوب', franchiseId: 'f4', manager: 'مریم موسوی', startDate: d(2), endDate: d(60), budget: 300000000, progress: 0, status: 'pending', description: 'برنامه توسعه فروش و جذب نمایندگی در استان‌های جنوبی کشور.', createdAt: ago(4 * 24) },
-      { id: 'p12', title: 'پیاده‌سازی CRM فروش', franchiseId: 'f4', manager: 'مریم موسوی', startDate: d(-25), endDate: d(18), budget: 420000000, progress: 58, status: 'active', description: 'استقرار سامانه مدیریت ارتباط با مشتری و مهاجرت داده‌های فروش.', createdAt: ago(25 * 24) },
-      { id: 'p13', title: 'پروژه پایلوت فرانشیز شیراز', franchiseId: 'f4', manager: 'مریم موسوی', startDate: d(-140), endDate: d(-30), budget: 250000000, progress: 100, status: 'done', description: 'اجرای موفق پایلوت راه‌اندازی شعبه و تحویل مستندات به تیم توسعه.', createdAt: ago(140 * 24) },
+      // واحد مسکونی A
+      P('p1', 'گودبرداری و پایدارسازی جداره', 'f1', 'civil', 'شرکت عمران آبان', 'امیر حسینی', -185, -125, -187, -130, 100, 100, 'done', 'خاکبرداری، اجرای شمع و نیلینگ برای پایدارسازی جداره گود.'),
+      P('p2', 'فونداسیون و اسکلت بتنی برج A', 'f1', 'civil', 'شرکت عمران آبان', 'امیر حسینی', -120, 15, -118, null, 82, 64, 'active', 'اجرای فونداسیون، ستون‌ها و سقف‌های بتنی برج A.'),
+      P('p3', 'سفت‌کاری و دیوارچینی برج A', 'f1', 'civil', 'پیمانکار ساختمانی پارس', 'حسین محمدنژاد', 20, 80, null, null, 0, 0, 'notstarted', 'دیوارچینی داخلی و خارجی، عایق‌کاری و اجرای بازشوها.'),
+      P('p4', 'لوله‌کشی آب و فاضلاب برج A', 'f1', 'piping', 'تأسیسات نوین', 'سارا احمدی', -75, -10, -73, null, 100, 82, 'active', 'اجرای رایزرها، لوله‌کشی آب سرد و گرم و فاضلاب بهداشتی.'),
+      P('p5', 'نصب آسانسورهای برج A', 'f1', 'mechanical', 'آسانسور البرز', 'حسین محمدنژاد', -40, 30, -38, null, 50, 35, 'onhold', 'نصب و تنظیم آسانسورها؛ به دلیل تأخیر تحویل قطعات متوقف شده است.'),
+      P('p6', 'نازک‌کاری و کف‌پوش واحدها', 'f1', 'civil', 'پیمانکار داخلی آرکا', 'حسین محمدنژاد', -25, 45, -23, null, 35, 37, 'active', 'گچ‌کاری، کف‌سازی، کابینت و پوشش‌های داخلی واحدهای برج A.'),
+      // واحد مسکونی B
+      P('p7', 'فونداسیون و اسکلت بتنی برج B', 'f2', 'civil', 'شرکت عمران آبان', 'امیر حسینی', -110, -5, -108, null, 100, 96, 'active', 'اجرای فونداسیون و اسکلت بتنی برج B؛ در مرحله‌ی پایانی.'),
+      P('p8', 'سیستم گرمایش و سرمایش برج B', 'f2', 'mechanical', 'تأسیسات نوین', 'سارا احمدی', -50, 40, -48, null, 48, 48, 'active', 'خرید و نصب چیلر، هواسازها و اجرای کانال‌کشی تأسیسات برج B.'),
+      P('p9', 'رنگ و پوشش ضدحریق اسکلت برج B', 'f2', 'painting', 'پوشش صنعتی البرز', 'امیر حسینی', -25, 15, -24, null, 60, 62, 'active', 'رنگ‌آمیزی و پوشش ضدحریق اسکلت و سازه‌های فلزی برج B.'),
+      P('p10', 'عایق‌کاری حرارتی لوله‌ها و کانال‌ها', 'f2', 'painting', 'پوشش صنعتی البرز', 'سارا احمدی', 5, 55, null, null, 0, 0, 'notstarted', 'عایق‌کاری لوله‌ها و کانال‌های تأسیساتی برج B.'),
+      // واحد تجاری
+      P('p11', 'کانال‌کشی و هواسازهای پلاک‌های تجاری', 'f3', 'mechanical', 'تأسیسات نوین', 'سارا احمدی', -20, 50, -18, null, 30, 31, 'active', 'اجرای کانال‌کشی، هواساز و فن‌کویل‌های پلاک‌های تجاری.'),
+      P('p12', 'سیستم اطفای حریق پلاک‌های تجاری', 'f3', 'mechanical', 'ایمن‌سازان آتش', 'سارا احمدی', -10, 45, -8, null, 28, 28, 'active', 'نصب اسپرینکلر، جعبه‌های آتش‌نشانی و سیستم اعلام حریق پلاک‌ها.'),
+      P('p13', 'احداث معابر و آسفالت محوطه تجاری', 'f3', 'civil', 'شرکت عمران آبان', 'مریم موسوی', -95, -45, -93, -40, 100, 100, 'done', 'زیرسازی، جدول‌گذاری و آسفالت معابر پیرامون پلاک‌های تجاری.'),
+      P('p14', 'روشنایی و نمای شیشه‌ای پلاک‌های تجاری', 'f3', 'electrical', 'برق و صنعت پارس', 'رضا کریمی', -30, 25, -28, null, 48, 52, 'active', 'نورپردازی نما، روشنایی فروشگاه‌ها و تابلوهای فرعی برق.'),
+      // واحد اداری
+      P('p15', 'پست برق و تابلوی اصلی فشار ضعیف', 'f4', 'electrical', 'برق و صنعت پارس', 'رضا کریمی', -60, 5, -58, null, 80, 70, 'active', 'نصب ترانسفورماتور، تابلوهای اصلی و کابل‌کشی feeders.'),
+      P('p16', 'سیستم هوشمند ساختمان (BMS) و ابزار دقیق', 'f4', 'instrumentation', 'سامانه‌های هوشمند آریا', 'رضا کریمی', -15, 60, -12, null, 30, 33, 'active', 'نصب سنسورها، کنترلرها و یکپارچه‌سازی سامانه BMS.'),
+      P('p17', 'روشنایی و شبکه برق دفترها', 'f4', 'electrical', 'برق و صنعت پارس', 'رضا کریمی', -30, 35, -27, null, 40, 38, 'active', 'اجرای روشنایی، پریزهای دفترها و شبکه‌های فشار ضعیف طبقات اداری.'),
+      P('p18', 'پیش‌راه‌اندازی تأسیسات برقی و هوشمند', 'f4', 'precommissioning', 'سامانه‌های هوشمند آریا', 'نگار رضایی', 65, 105, null, null, 0, 0, 'notstarted', 'تست مدارها، راه‌اندازی BMS و تنظیم سناریوهای هوشمند.'),
+      // محوطه و پارکینگ
+      P('p19', 'دیوار حصار و سردر ورودی', 'f5', 'civil', 'شرکت عمران آبان', 'مریم موسوی', -130, -80, -132, -78, 100, 100, 'done', 'اجرای دیوار حصار پیرامونی، سردر ورودی و اتاق نگهبانی.'),
+      P('p20', 'تهویه و اطفای حریق پارکینگ', 'f5', 'mechanical', 'ایمن‌سازان آتش', 'سارا احمدی', -30, 30, -28, null, 50, 38, 'active', 'نصب فن‌های جت، کانال تهویه و اسپرینکلر پارکینگ طبقاتی.'),
+      P('p21', 'پیش‌راه‌اندازی و تست یکپارچه مجتمع', 'f5', 'precommissioning', 'تأسیسات نوین', 'حسین محمدنژاد', 95, 125, null, null, 0, 0, 'notstarted', 'تست یکپارچه سیستم‌ها، رفع نواقص و آماده‌سازی تحویل موقت مجتمع.'),
     ];
 
     const cl = (rows) => rows.map(([text, done]) => ({ id: uid('c'), text, done: !!done }));
-    const T = (id, projectId, title, status, priority, assignee, dueDate, checklist) => ({
-      id, projectId, title, status, priority, assignee, dueDate, checklist: cl(checklist), createdAt: ago(200),
-    });
+    const T = (id, projectId, title, status, priority, assignee, dueDate, rows) => {
+      const checklist = cl(rows);
+      const doneCount = checklist.filter((c) => c.done).length;
+      let st = status;
+      if (checklist.length && doneCount === checklist.length) st = 'done';
+      else if (st === 'done' && checklist.length) st = doneCount > 0 ? 'doing' : 'todo';
+      else if (st === 'todo' && doneCount > 0) st = 'doing';
+      return { id, projectId, title, status: st, priority, assignee, dueDate, checklist, createdAt: ago(200) };
+    };
 
     const tasks = [
-      T('t1', 'p1', 'طراحی صفحه محصول و سبد خرید', 'doing', 'high', 'سارا احمدی', d(-2), [['چیدمان صفحه محصول', true], ['اتصال به API محصولات', true], ['منطق افزودن به سبد خرید', false], ['تست نمایش در موبایل', false]]),
-      T('t2', 'p1', 'اتصال درگاه پرداخت زرین‌پال', 'todo', 'high', 'رضا کریمی', d(4), [['ثبت‌نام و دریافت اطلاعات درگاه', true], ['پیاده‌سازی بازگشت از درگاه', false], ['تست پرداخت ناموفق', false]]),
-      T('t3', 'p1', 'معماری و انتخاب تکنولوژی‌ها', 'done', 'medium', 'حسین محمدنژاد', d(-45), [['تدوین سند معماری', true], ['تأیید تیم فنی', true]]),
-      T('t4', 'p1', 'تست امنیتی فروشگاه', 'todo', 'high', 'رضا کریمی', d(15), [['اسکن آسیب‌پذیری', false], ['رفع موارد بحرانی', false], ['تهیه گزارش نهایی', false]]),
-      T('t5', 'p1', 'بهینه‌سازی سرعت صفحات', 'todo', 'low', 'سارا احمدی', d(10), [['فشرده‌سازی تصاویر', false], ['فعال‌سازی کش مرورگر', false]]),
-
-      T('t6', 'p2', 'تدوین سند استراتژی محتوا', 'doing', 'high', 'نگار رضایی', d(-5), [['مصاحبه با مدیران واحدها', true], ['نگارش سند استراتژی', false]]),
-      T('t7', 'p2', 'وایرفریم صفحات اصلی', 'todo', 'high', 'مریم موسوی', d(2), [['وایرفریم صفحه اصلی', false], ['وایرفریم صفحه خدمات', false], ['وایرفریم صفحه تماس', false]]),
-      T('t8', 'p2', 'تحلیل سایت فعلی و رقبا', 'done', 'medium', 'مریم موسوی', d(-20), [['تهیه گزارش تحلیل', true], ['ارائه به تیم مدیریت', true]]),
-
-      T('t9', 'p3', 'راه‌اندازی و آموزش کاربران انبار', 'done', 'high', 'حسین محمدنژاد', d(-22), [['آموزش انبارداران', true], ['تحویل مستندات کاربری', true]]),
-      T('t10', 'p3', 'اتصال بارکدخوان‌ها', 'done', 'medium', 'رضا کریمی', d(-30), [['نصب و پیکربندی درایور', true], ['تست اسکن بارکد', true]]),
-
-      T('t11', 'p4', 'برآورد هزینه تجهیزات جدید', 'doing', 'medium', 'رضا کریمی', d(5), [['استعلام قیمت از تأمین‌کنندگان', true], ['مقایسه پیشنهادها و انتخاب', false]]),
-
-      T('t12', 'p5', 'طراحی جریان ثبت‌نام و پروفایل', 'done', 'high', 'سارا احمدی', d(-10), [['طراحی وایرفریم', true], ['تست کاربری با ۵ نفر', true]]),
-      T('t13', 'p5', 'پیاده‌سازی داشبورد سلامت', 'doing', 'high', 'امیر حسینی', d(8), [['طراحی رابط کاربری', true], ['اتصال به API سلامت', false], ['نمودار فعالیت روزانه', false]]),
-      T('t14', 'p5', 'یادآور دارو و نوتیفیکیشن‌ها', 'todo', 'urgent', 'امیر حسینی', d(-1), [['زمان‌بندی نوتیفیکیشن', false], ['تنظیمات یادآور برای کاربر', false], ['تست روی اندروید', false]]),
-      T('t15', 'p5', 'تست بتا با کاربران واقعی', 'todo', 'medium', 'نگار رضایی', d(30), [['انتخاب تسترها', false], ['تهیه پرسشنامه بازخورد', false]]),
-
-      T('t16', 'p6', 'اجرای کمپین شبکه‌های اجتماعی', 'done', 'medium', 'نگار رضایی', d(-18), [['تدوین تقویم محتوا', true], ['انتشار ۲۰ پست', true], ['گزارش عملکرد کمپین', true]]),
-
-      T('t17', 'p7', 'تعریف سطوح باشگاه مشتریان', 'todo', 'medium', 'سارا احمدی', d(20), [['طراحی سطوح عضویت', false], ['تدوین قوانین امتیازدهی', false]]),
-
-      T('t18', 'p8', 'راه‌اندازی محیط staging', 'doing', 'urgent', 'امیر حسینی', d(-4), [['ایجاد شبکه خصوصی', true], ['راه‌اندازی سرورهای آزمایشی', true], ['تست اتصال سرویس‌ها', false]]),
-      T('t19', 'p8', 'مهاجرت پایگاه داده اصلی', 'todo', 'urgent', 'رضا کریمی', d(6), [['پشتیبان‌گیری کامل', true], ['انتقال داده‌ها', false], ['تست صحت داده‌ها', false]]),
-
-      T('t20', 'p9', 'پیاده‌سازی پنل مدرس', 'done', 'high', 'مریم موسوی', d(-25), [['مدیریت دوره‌ها و فصل‌ها', true], ['گزارش پیشرفت دانشجویان', true]]),
-      T('t21', 'p9', 'اتصال درگاه پرداخت و اشتراک', 'doing', 'high', 'سارا احمدی', d(3), [['نهایی‌سازی قرارداد درگاه', true], ['پیاده‌سازی API پرداخت', true], ['تست تسویه حساب', false]]),
-      T('t22', 'p9', 'تست پذیرش و رفع باگ‌ها', 'todo', 'medium', 'نگار رضایی', d(9), [['نوشتن سناریوهای تست', false], ['رفع باگ‌های بحرانی', false]]),
-
-      T('t23', 'p10', 'انتخاب تأمین‌کننده مواد اولیه', 'doing', 'high', 'رضا کریمی', d(7), [['استعلام از ۳ تأمین‌کننده', true], ['بازدید از کارخانه', false], ['امضای قرارداد', false]]),
-      T('t24', 'p10', 'تدوین برنامه تولید', 'todo', 'medium', 'نگار رضایی', d(20), [['زمان‌بندی شیفت‌های تولید', false], ['برآورد ظرفیت ماهانه', false]]),
-
-      T('t25', 'p12', 'پیاده‌سازی ماژول فروش', 'doing', 'high', 'مریم موسوی', d(5), [['مدیریت سرنخ‌های فروش', true], ['طراحی قیف فروش', false], ['گزارش پیش‌بینی فروش', false]]),
-      T('t26', 'p12', 'مهاجرت داده‌های مشتریان', 'todo', 'high', 'مریم موسوی', d(-2), [['پاکسازی داده‌های قدیمی', true], ['انتقال آزمایشی', false], ['انتقال نهایی', false]]),
-
-      T('t27', 'p13', 'تحویل و جمع‌بندی پروژه پایلوت', 'done', 'high', 'مریم موسوی', d(-32), [['تحویل خروجی‌ها به کارفرما', true], ['جلسه جمع‌بندی و مستندسازی', true]]),
+      T('t1', 'p1', 'خاک‌برداری و حمل نخاله', 'done', 'high', 'امیر حسینی', d(-150), [['پیاده‌سازی مسیر دسترسی', true], ['خاک‌برداری تا تراز ۶- متر', true], ['حمل نخاله به محل مجاز', true]]),
+      T('t2', 'p1', 'اجرای شمع‌ها و نیلینگ', 'done', 'high', 'امیر حسینی', d(-135), [['حفاری شمع‌ها', true], ['بتن‌ریزی شمع‌ها', true], ['نصب نیلینگ و مش‌بندی', true]]),
+      T('t3', 'p2', 'آرماتوربندی و قالب‌بندی فونداسیون', 'done', 'high', 'امیر حسینی', d(-90), [['قالب‌بندی پی‌ها', true], ['آرماتوربندی', true], ['بازرسی و تأیید ناظر', true]]),
+      T('t4', 'p2', 'بتن‌ریزی سقف طبقه سوم', 'doing', 'high', 'امیر حسینی', d(4), [['آماده‌سازی قالب و شمع‌بندی', true], ['آرماتوربندی سقف', true], ['بتن‌ریزی', false], ['عمل‌آوری و بازکردن قالب', false]]),
+      T('t5', 'p2', 'کنترل کیفیت بتن و نمونه‌گیری', 'doing', 'medium', 'نگار رضایی', d(-3), [['نمونه‌گیری از بتن آماده', true], ['ارسال به آزمایشگاه', false], ['ثبت نتایج کنترل کیفیت', false]]),
+      T('t6', 'p2', 'تأمین میلگرد و مصالح اسکلت', 'todo', 'medium', 'نگار رضایی', d(10), [['دریافت پیش‌فاکتور میلگرد', true], ['تأیید سفارش خرید', false]]),
+      T('t7', 'p3', 'تهیه نقشه‌های اجرایی سفت‌کاری', 'todo', 'medium', 'نگار رضایی', d(20), [['بازبینی نقشه‌های معماری', false], ['تأیید مشاور', false]]),
+      T('t8', 'p3', 'برنامه‌ریزی تأمین بلوک و ملات', 'todo', 'low', 'حسین محمدنژاد', d(28), [['استعلام از تولیدکنندگان', false], ['زمان‌بندی تحویل', false]]),
+      T('t9', 'p6', 'اجرای گچ‌کاری طبقات', 'doing', 'medium', 'امیر حسینی', d(5), [['گچ‌کاری طبقه اول', true], ['گچ‌کاری طبقه دوم', true], ['گچ‌کاری طبقه سوم', false]]),
+      T('t10', 'p6', 'انتخاب کف‌پوش و کابینت', 'todo', 'high', 'نگار رضایی', d(-2), [['دریافت نمونه از برندها', true], ['تصویب کارفرما', false]]),
+      T('t11', 'p4', 'اجرای رایزرهای آب و فاضلاب', 'doing', 'high', 'سارا احمدی', d(-8), [['لوله‌کشی رایزرهای آب', true], ['لوله‌کشی فاضلاب', true], ['تست افت فشار', false], ['عایق‌کاری لوله‌ها', false]]),
+      T('t12', 'p4', 'نصب پمپ‌های بوستر و مخزن آب', 'todo', 'medium', 'سارا احمدی', d(12), [['انتخاب پمپ‌ها', true], ['نصب و راه‌اندازی', false]]),
+      T('t13', 'p8', 'خرید و تحویل چیلر', 'done', 'high', 'سارا احمدی', d(-15), [['دریافت پیش‌فاکتور', true], ['امضای قرارداد خرید', true], ['تحویل در کارگاه', true]]),
+      T('t14', 'p8', 'کانال‌کشی و نصب هواسازها', 'doing', 'high', 'امیر حسینی', d(6), [['ساخت کانال‌ها', true], ['نصب هواساز طبقه اول', true], ['نصب هواساز طبقه دوم', false]]),
+      T('t15', 'p8', 'اجرای لوله‌کشی مسی و عایق‌گذاری', 'doing', 'medium', 'سارا احمدی', d(18), [['لوله‌کشی مسیر چیلر', false], ['عایق‌گذاری', false]]),
+      T('t16', 'p8', 'تست و راه‌اندازی سیستم سرمایش', 'todo', 'high', 'سارا احمدی', d(35), [['شست‌وشوی مدار', false], ['تست عملکرد چیلر', false], ['تنظیم دمای اتاق‌ها', false]]),
+      T('t17', 'p20', 'طراحی و تأیید نقشه‌های اطفای حریق', 'done', 'medium', 'نگار رضایی', d(-10), [['تهیه نقشه اسپرینکلر', true], ['تأیید آتش‌نشانی', true]]),
+      T('t18', 'p20', 'خرید اسپرینکلر و لوله‌های آتش‌نشانی', 'todo', 'urgent', 'سارا احمدی', d(8), [['استعلام از تأمین‌کنندگان', true], ['ثبت سفارش خرید', false], ['تحویل به کارگاه', false]]),
+      T('t19', 'p20', 'نصب فن‌های جت پارکینگ', 'todo', 'medium', 'رضا کریمی', d(22), [['نصب ریل‌های نگه‌دارنده', false], ['نصب و کابل‌کشی فن‌ها', false]]),
+      T('t20', 'p15', 'نصب ترانسفورماتور و تابلو اصلی', 'doing', 'high', 'رضا کریمی', d(-5), [['اجرای فونداسیون ترانس', true], ['نصب ترانسفورماتور', true], ['نصب تابلو اصلی', false], ['تست عایقی', false]]),
+      T('t21', 'p15', 'کابل‌کشی feeders اصلی', 'doing', 'medium', 'رضا کریمی', d(7), [['کابل‌کشی مسیرهای اصلی', true], ['کابل‌اندازه و شماره‌گذاری', false]]),
+      T('t22', 'p15', 'هماهنگی اتصال به شبکه توزیع', 'todo', 'high', 'نگار رضایی', d(15), [['ارسال درخواست انشعاب', true], ['پیگیری بازدید کارشناس', false]]),
+      T('t23', 'p17', 'اجرای روشنایی دفترها', 'doing', 'medium', 'رضا کریمی', d(9), [['نصب لوله‌های برق', true], ['سیم‌کشی و نصب چراغ‌ها', false]]),
+      T('t24', 'p17', 'نصب پریزها و تابلوهای مشاعات', 'todo', 'low', 'امیر حسینی', d(16), [['نصب تابلوهای فرعی', false], ['تست مدارها', false]]),
+      T('t25', 'p16', 'تدوین RFP و انتخاب پیمانکار BMS', 'todo', 'medium', 'نگار رضایی', d(25), [['تدوین شرح خدمات', false], ['استعلام از پیمانکاران', false], ['ارزیابی و انتخاب', false]]),
+      T('t26', 'p13', 'زیرسازی و آسفالت محوطه تجاری', 'done', 'high', 'مریم موسوی', d(-50), [['خاک‌برداری و زیرسازی', true], ['اجرای آسفالت بیندر', true], ['اجرای آسفالت توپکا', true], ['خط‌کشی و علائم', true]]),
+      T('t27', 'p5', 'نصب و تنظیم آسانسور برج A', 'doing', 'high', 'حسین محمدنژاد', d(-2), [['تحویل قطعات به کارگاه', true], ['نصب ریل و کابین', false], ['تست ایمنی و تنظیم', false]]),
     ];
 
-    return { version: DATA_VERSION, franchises, projects, tasks };
+    return { version: DATA_VERSION, settings, franchises, projects, tasks };
   }
 
   const str = (v, d = '') => (typeof v === 'string' ? v : (v == null ? d : String(v)));
   const num = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; };
   const validColor = (c) => (typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c) ? c : PALETTE[0]);
 
+  function jalaaliToGregorian(jy, jm, jd) {
+    const r = jalCal(jy, true);
+    const jdn = g2d(r.gy, 3, r.march) + (jm - 1) * 31 - jdiv(jm, 7) * (jm - 7) + jd - 1;
+    return d2g(jdn);
+  }
+
+  function progressSummary(list) {
+    const total = list.length;
+    const done = list.filter((p) => p.status === 'done').length;
+    const active = list.filter((p) => p.status === 'active').length;
+    const notStarted = list.filter((p) => p.status === 'notstarted').length;
+    const onHold = list.filter((p) => p.status === 'onhold').length;
+    const delayed = list.filter(isDelayed).length;
+    const remaining = total - done;
+    const avgActual = total ? Math.round(average(list, 'actualProgress')) : 0;
+    const avgPlanned = total ? Math.round(average(list, 'plannedProgress')) : 0;
+    return { total, done, active, notStarted, onHold, delayed, remaining, avgActual, avgPlanned, deviation: avgActual - avgPlanned };
+  }
+
+  function normalizeGroupLabel(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    let singular = str(src.singular, '').replace(/\s+/g, ' ').trim().slice(0, 30);
+    let plural = str(src.plural, '').replace(/\s+/g, ' ').trim().slice(0, 30);
+    if (!singular) singular = DEFAULT_GROUP_LABEL.singular;
+    if (!plural) {
+      const preset = GROUP_LABEL_PRESETS.find((p) => p.singular === singular);
+      plural = preset ? preset.plural : singular + 'ها';
+    }
+    return { singular, plural };
+  }
+
   function normalizeState(raw) {
     if (!raw || typeof raw !== 'object') return null;
     const src = raw.data && typeof raw.data === 'object' ? raw.data : raw;
     if (!Array.isArray(src.franchises) || !Array.isArray(src.projects) || !Array.isArray(src.tasks)) return null;
 
+    const groupLabel = normalizeGroupLabel(src.settings && src.settings.groupLabel);
+
     const franchises = src.franchises
       .filter((f) => f && typeof f === 'object' && f.id)
       .map((f, i) => ({
         id: String(f.id),
-        name: str(f.name, 'فرانشیز بدون نام').slice(0, 120) || 'فرانشیز بدون نام',
-        code: str(f.code, 'BR-' + pad2(i + 1)).slice(0, 30),
+        name: str(f.name, 'بدون نام').slice(0, 120) || 'بدون نام',
+        code: str(f.code, 'G-' + pad2(i + 1)).slice(0, 30),
         city: str(f.city, '').slice(0, 60),
         manager: str(f.manager, '').slice(0, 100),
         phone: str(f.phone, '').slice(0, 40),
@@ -383,17 +452,31 @@
       .map((p) => {
         const fid = franchiseIds.has(p.franchiseId) ? p.franchiseId : (franchises[0] ? franchises[0].id : null);
         if (!fid) return null;
-        const progress = clamp(Math.round(Number(p.progress) || 0), 0, 100);
+        const baseStatus = p.status === 'pending' ? 'notstarted' : p.status;
+        const status = PROJECT_STATUS_MAP[baseStatus] ? baseStatus : 'notstarted';
+        const plannedProgress = clamp(Math.round(Number(p.plannedProgress != null ? p.plannedProgress : p.progress) || 0), 0, 100);
+        let actualProgress = clamp(Math.round(Number(p.actualProgress != null ? p.actualProgress : p.progress) || 0), 0, 100);
+        if (status === 'done') actualProgress = 100;
+        const plannedStart = validDateStr(p.plannedStart) ? p.plannedStart : (validDateStr(p.startDate) ? p.startDate : '');
+        let plannedEnd = validDateStr(p.plannedEnd) ? p.plannedEnd : (validDateStr(p.endDate) ? p.endDate : '');
+        if (plannedStart && plannedEnd && plannedEnd < plannedStart) plannedEnd = plannedStart;
+        const actualStart = validDateStr(p.actualStart) ? p.actualStart : '';
+        let actualEnd = validDateStr(p.actualEnd) ? p.actualEnd : '';
+        if (actualStart && actualEnd && actualEnd < actualStart) actualEnd = '';
         return {
           id: String(p.id),
-          title: str(p.title, 'پروژه بدون عنوان').slice(0, 160) || 'پروژه بدون عنوان',
+          title: str(p.title, 'فعالیت بدون عنوان').slice(0, 160) || 'فعالیت بدون عنوان',
           franchiseId: fid,
+          discipline: DISCIPLINE_MAP[p.discipline] ? p.discipline : 'civil',
+          contractor: str(p.contractor, '').slice(0, 120),
           manager: str(p.manager, '').slice(0, 100),
-          startDate: validDateStr(p.startDate) ? p.startDate : '',
-          endDate: validDateStr(p.endDate) ? p.endDate : '',
-          budget: num(p.budget),
-          progress,
-          status: PROJECT_STATUS_MAP[p.status] ? p.status : 'pending',
+          plannedStart,
+          plannedEnd,
+          actualStart,
+          actualEnd,
+          plannedProgress,
+          actualProgress,
+          status,
           description: str(p.description, '').slice(0, 1500),
           createdAt: str(p.createdAt, new Date().toISOString()),
         };
@@ -430,7 +513,7 @@
       })
       .filter(Boolean);
 
-    return { version: DATA_VERSION, franchises, projects, tasks };
+    return { version: DATA_VERSION, settings: { groupLabel }, franchises, projects, tasks };
   }
 
   let storageOk = true;
@@ -452,15 +535,28 @@
   let state = loadState();
   const ui = {
     view: null,
-    projectFilters: { q: '', franchise: 'all', status: 'all' },
+    projectFilters: { q: '', franchise: 'all', discipline: 'all', contractor: 'all', status: 'all' },
     taskFilters: { q: '', franchise: 'all', project: 'all', status: 'all' },
     installPrompt: null,
     lastSaved: new Date(),
     loadWarning: storageOk ? '' : 'ذخیره‌سازی محلی در دسترس نبود؛ داده‌های نمونه بارگذاری شد.',
   };
 
-  const freshProjectFilters = () => ({ q: '', franchise: 'all', status: 'all' });
+  const freshProjectFilters = () => ({ q: '', franchise: 'all', discipline: 'all', contractor: 'all', status: 'all' });
   const freshTaskFilters = () => ({ q: '', franchise: 'all', project: 'all', status: 'all' });
+
+  /* ---------- نام گروه‌بندی (در تنظیمات قابل تغییر است) ---------- */
+  function groupLabel() {
+    const g = state && state.settings && state.settings.groupLabel;
+    return g && g.singular && g.plural ? g : DEFAULT_GROUP_LABEL;
+  }
+  const gSingular = () => groupLabel().singular;
+  const gPlural = () => groupLabel().plural;
+  function withIndefinite(word) {
+    const w = String(word || '').trim();
+    return /[هة]$/.test(w) ? w + 'ای' : w + 'ی';
+  }
+  const gIndef = () => withIndefinite(gSingular());
 
   function save() {
     try {
@@ -482,17 +578,43 @@
   const getTask = (id) => state.tasks.find((t) => t.id === id) || null;
   const franchiseProjects = (fid) => state.projects.filter((p) => p.franchiseId === fid);
   const projectTasks = (pid) => state.tasks.filter((t) => t.projectId === pid);
-  const projectName = (p) => (p ? p.title : 'بدون پروژه');
+  const projectName = (p) => (p ? p.title : 'بدون فعالیت');
+  const disciplineLabel = (id) => (DISCIPLINE_MAP[id] || DISCIPLINES[0]).label;
 
+  function allContractors() {
+    const set = new Set();
+    state.projects.forEach((p) => { if (p.contractor) set.add(p.contractor); });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'fa'));
+  }
+  function projectDeviation(p) {
+    return Math.round((Number(p.actualProgress) || 0) - (Number(p.plannedProgress) || 0));
+  }
+  function devText(dev) {
+    const d = Math.round(Number(dev) || 0);
+    return `${d > 0 ? '+' : d < 0 ? '−' : ''}${faNum(Math.abs(d))}٪`;
+  }
+  function devBadge(dev, withWord = false) {
+    const d = Math.round(Number(dev) || 0);
+    const cls = d < 0 ? 'is-neg' : d > 0 ? 'is-pos' : 'is-zero';
+    return `<span class="dev-pill ${cls}">${withWord ? 'انحراف ' : ''}${devText(d)}</span>`;
+  }
+  // فعالیت دارای تأخیر: تکمیل‌نشده و (عقب‌تر از برنامه یا گذشته از پایان برنامه‌ای یا شروع‌نشده پس از شروع برنامه‌ای)
   function isDelayed(p) {
-    return p.status !== 'done' && !!p.endDate && p.endDate < todayISO();
+    if (!p || p.status === 'done') return false;
+    if (projectDeviation(p) < 0) return true;
+    const today = todayISO();
+    if (p.plannedEnd && p.plannedEnd < today) return true;
+    if (p.status === 'notstarted' && p.plannedStart && p.plannedStart < today) return true;
+    return false;
+  }
+  function isFinishedLate(p) {
+    return !!(p && p.status === 'done' && p.plannedEnd && p.actualEnd && p.actualEnd > p.plannedEnd);
   }
   function dueState(p) {
-    // وضعیت زمانی پروژه: overdue / soon / normal / done / none
+    // وضعیت زمانی فعالیت بر اساس پایان برنامه‌ای
     if (p.status === 'done') return { key: 'done', days: 0 };
-    if (!p.endDate) return { key: 'none', days: 0 };
-    if (p.status === 'pending' && p.startDate && p.startDate > todayISO()) return { key: 'normal', days: diffDays(todayISO(), p.endDate) };
-    const days = diffDays(todayISO(), p.endDate);
+    if (!p.plannedEnd) return { key: 'none', days: 0 };
+    const days = diffDays(todayISO(), p.plannedEnd);
     if (days < 0) return { key: 'overdue', days: -days };
     if (days <= 7) return { key: 'soon', days };
     return { key: 'normal', days };
@@ -502,15 +624,22 @@
     const done = list.filter((p) => p.status === 'done').length;
     const active = list.filter((p) => p.status === 'active').length;
     const delayed = list.filter(isDelayed).length;
+    const remaining = list.filter((p) => p.status !== 'done').length;
+    const avgActual = list.length ? Math.round(average(list, 'actualProgress')) : 0;
+    const avgPlanned = list.length ? Math.round(average(list, 'plannedProgress')) : 0;
     return {
-      list,
-      count: list.length,
-      done,
-      active,
-      delayed,
-      avg: list.length ? Math.round(average(list, 'progress')) : 0,
-      budget: sum(list, 'budget'),
+      list, count: list.length, done, active, delayed, remaining,
+      avgActual, avgPlanned, avg: avgActual, deviation: avgActual - avgPlanned,
     };
+  }
+  function disciplineStats() {
+    return DISCIPLINES.map((d) => {
+      const list = state.projects.filter((p) => p.discipline === d.id);
+      const delayed = list.filter(isDelayed).length;
+      const avgActual = list.length ? Math.round(average(list, 'actualProgress')) : 0;
+      const avgPlanned = list.length ? Math.round(average(list, 'plannedProgress')) : 0;
+      return { d, list, count: list.length, delayed, avgActual, avgPlanned, deviation: avgActual - avgPlanned };
+    });
   }
   function allPeople() {
     const set = new Set();
@@ -532,8 +661,12 @@
     return `<div class="empty"><span class="empty-icon">${icon(iconName, 26)}</span><strong>${esc(title)}</strong><p>${esc(text)}</p>${actionHtml}</div>`;
   }
   function branchChip(f) {
-    if (!f) return '<span class="branch-chip"><span class="dot" style="background:#94a3b8"></span>بدون فرانشیز</span>';
+    if (!f) return `<span class="branch-chip"><span class="dot" style="background:#94a3b8"></span>بدون ${esc(gSingular())}</span>`;
     return `<span class="branch-chip" style="--bc:${esc(f.color)}"><span class="dot"></span>${esc(f.name)}</span>`;
+  }
+  function disciplineChip(id) {
+    const d = DISCIPLINE_MAP[id] || DISCIPLINES[0];
+    return `<span class="disc-chip" style="--dc:${esc(d.color)}"><span class="dot"></span>${esc(d.label)}</span>`;
   }
   function checklistProgress(t) {
     const total = t.checklist.length;
@@ -542,13 +675,16 @@
   }
   function projectDuePill(p) {
     const st = dueState(p);
+    if (p.status === 'done') {
+      return isFinishedLate(p)
+        ? `<span class="due-pill is-late-done">${icon('checkCircle', 12)}تکمیل با ${faNum(diffDays(p.plannedEnd, p.actualEnd))} روز تأخیر</span>`
+        : `<span class="due-pill is-done">${icon('checkCircle', 12)}تکمیل‌شده</span>`;
+    }
     if (st.key === 'overdue') return `<span class="due-pill is-overdue">${icon('clock', 12)}${faNum(st.days)} روز تأخیر</span>`;
-    if (st.key === 'soon') return `<span class="due-pill is-today">${icon('clock', 12)}${st.days === 0 ? 'مهلت امروز' : `${faNum(st.days)} روز مانده`}</span>`;
-    if (st.key === 'done') return `<span class="due-pill is-done">${icon('checkCircle', 12)}تکمیل شد</span>`;
-    if (st.key === 'none') return '<span class="due-pill">بدون تاریخ پایان</span>';
-    return `<span class="due-pill">${icon('calendar', 12)}${formatJalali(p.endDate, { short: true })}</span>`;
+    if (st.key === 'soon') return `<span class="due-pill is-today">${icon('clock', 12)}${st.days === 0 ? 'پایان برنامه امروز' : `${faNum(st.days)} روز مانده`}</span>`;
+    if (st.key === 'none') return '<span class="due-pill">بدون پایان برنامه‌ای</span>';
+    return `<span class="due-pill">${icon('calendar', 12)}پایان برنامه: ${formatJalali(p.plannedEnd, { short: true })}</span>`;
   }
-
 
   /* ========================================================================
      ۵) مسیریابی و رندر کلی
@@ -568,6 +704,32 @@
     } else {
       location.hash = target;
     }
+  }
+
+  function pageMeta(view) {
+    const gs = gSingular();
+    const gp = gPlural();
+    const map = {
+      dashboard: { title: 'داشبورد', sub: 'نمای کلی فعالیت‌ها، پیشرفت برنامهای و واقعی و تأخیرها' },
+      franchises: { title: gp, sub: `مدیریت ${gp} و مشاهده پیشرفت هر ${gs}` },
+      compare: { title: `مقایسه ${gp}`, sub: `مقایسه پیشرفت، تأخیر و وضعیت ${gp}` },
+      projects: { title: 'فعالیت‌ها', sub: 'مدیریت فعالیت‌های احداث، پیشرفت برنامه‌ای و واقعی' },
+      gantt: { title: 'نمودار گانت', sub: 'نمای زمانی برنامه‌ای و واقعی فعالیت‌های احداث' },
+      tasks: { title: 'وظایف و چک‌لیست', sub: 'پیگیری وظایف فعالیت‌ها به‌صورت چک‌لیستی' },
+      settings: { title: 'تنظیمات و داده‌ها', sub: 'ظاهر، نام گروه‌بندی، پشتیبان‌گیری JSON و واردسازی CSV' },
+    };
+    return map[view] || map.dashboard;
+  }
+
+  function applyGroupLabels() {
+    const gs = gSingular();
+    const gp = gPlural();
+    $$('[data-nav-group]').forEach((el) => { el.textContent = gp; });
+    $$('[data-nav-compare]').forEach((el) => { el.textContent = `مقایسه ${gp}`; });
+    $$('[data-group-plural]').forEach((el) => { el.textContent = gp; });
+    $$('[data-group-singular]').forEach((el) => { el.textContent = gs; });
+    const brandSub = $('#brand-sub');
+    if (brandSub) brandSub.textContent = 'مدیریت پروژه‌ی احداث';
   }
 
   function updateBadges() {
@@ -591,9 +753,11 @@
       else btn.removeAttribute('aria-current');
     });
 
-    const meta = PAGE_META[viewName];
+    applyGroupLabels();
+    const meta = pageMeta(viewName);
     $('#page-title').textContent = meta.title;
     $('#page-subtitle').textContent = meta.sub;
+    document.title = `${meta.title} | پروژه‌یار — مدیریت پروژه‌ی احداث`;
 
     const theme = currentTheme();
     const themeBtn = $('#theme-btn');
@@ -628,7 +792,7 @@
   }
 
   /* ========================================================================
-     ۶) داشبورد
+     ۶) داشبورد: نمودارها و کارت‌های خلاصه
      ======================================================================== */
   function statusDonut(projects) {
     const total = projects.length;
@@ -651,36 +815,201 @@
     }).join('');
     return `<div class="donut-layout">
       <div class="donut-wrap">
-        <svg viewBox="0 0 180 180" role="img" aria-label="نمودار وضعیت پروژه‌ها">
+        <svg viewBox="0 0 180 180" role="img" aria-label="نمودار وضعیت فعالیت‌ها">
           <circle class="donut-track" cx="90" cy="90" r="${r}"></circle>${segs}
         </svg>
-        <div class="donut-center"><strong>${faNum(total)}</strong><span>پروژه</span></div>
+        <div class="donut-center"><strong>${faNum(total)}</strong><span>فعالیت</span></div>
       </div>
       <ul class="donut-legend">${legend}</ul>
     </div>`;
   }
 
-  function branchProgressChart() {
+  // نمودار میله‌ای دوگانه (برنامه‌ای در برابر واقعی) برای هر گروه یا رشته
+  function progressBars(rows) {
+    const body = rows.map((r) => `<div class="pb-row">
+        <div class="pb-name">
+          <span class="dot" style="background:${esc(r.color)}"></span>
+          <div>
+            <strong>${esc(r.label)}</strong>
+            <span>${faNum(r.count)} فعالیت${r.delayed ? ` • ${faNum(r.delayed)} دارای تأخیر` : ''}</span>
+          </div>
+        </div>
+        <div class="pb-bars">
+          <div class="pb-line">
+            <span class="pb-tag">برنامه‌ای</span>
+            <div class="pb-track" role="img" aria-label="${esc(r.label)}: پیشرفت برنامه‌ای ${faNum(r.planned)} درصد"><i class="is-planned" style="width:${clamp(r.planned, 0, 100)}%"></i></div>
+            <b>${faNum(r.planned)}٪</b>
+          </div>
+          <div class="pb-line">
+            <span class="pb-tag">واقعی</span>
+            <div class="pb-track" role="img" aria-label="${esc(r.label)}: پیشرفت واقعی ${faNum(r.actual)} درصد"><i class="is-actual" style="width:${clamp(r.actual, 0, 100)}%;--pc:${esc(r.color)}"></i></div>
+            <b>${faNum(r.actual)}٪</b>
+          </div>
+        </div>
+        <div class="pb-side">${devBadge(r.deviation)}</div>
+      </div>`).join('');
+    return `<div class="pb-list">${body}</div>`;
+  }
+
+  function groupProgressChart() {
     if (!state.franchises.length) {
-      return emptyState('store', 'هنوز فرانشیزی تعریف نشده', 'برای مشاهده نمودار پیشرفت، اولین فرانشیز یا شعبه را ایجاد کنید.', `<button type="button" class="btn btn-primary btn-sm" data-action="new-franchise">${icon('plus', 15)} فرانشیز جدید</button>`);
+      return emptyState('building', `هنوز ${gIndef()} تعریف نشده`, `برای مشاهده نمودار پیشرفت، اولین ${gSingular()} را ایجاد کنید و فعالیت‌ها را به آن اختصاص دهید.`, `<button type="button" class="btn btn-primary btn-sm" data-action="new-franchise">${icon('plus', 15)} ${esc(gSingular())} جدید</button>`);
     }
     if (!state.projects.length) {
-      return emptyState('folderPlus', 'هنوز پروژه‌ای ثبت نشده', 'پس از تعریف پروژه برای شعبه‌ها، نمودار پیشرفت هر شعبه اینجا نمایش داده می‌شود.', `<button type="button" class="btn btn-primary btn-sm" data-action="new-project">${icon('plus', 15)} پروژه جدید</button>`);
+      return emptyState('folderPlus', 'هنوز فعالیتی ثبت نشده', `پس از تعریف فعالیت برای ${gPlural()}، نمودار پیشرفت هر ${gSingular()} اینجا نمایش داده می‌شود.`, `<button type="button" class="btn btn-primary btn-sm" data-action="new-project">${icon('plus', 15)} فعالیت جدید</button>`);
     }
     const rows = state.franchises.map((f) => {
       const st = franchiseStats(f);
-      return `<div class="bb-row">
-        <div class="bb-name">
-          <span class="dot" style="background:${esc(f.color)}"></span>
-          <div><strong>${esc(f.name)}</strong><span>${esc(f.city || f.code)} • ${faNum(st.count)} پروژه${st.delayed ? ` • ${faNum(st.delayed)} دارای تأخیر` : ''}</span></div>
-        </div>
-        <div class="bb-track" role="img" aria-label="${esc(f.name)}: میانگین پیشرفت ${faNum(st.avg)} درصد"><i style="width:${st.avg}%;--bb:${esc(f.color)}"></i></div>
-        <span class="bb-val">${faNum(st.avg)}٪</span>
-      </div>`;
-    }).join('');
-    const overallAvg = Math.round(average(state.projects, 'progress'));
-    return `<div class="branch-bars">${rows}</div>
-      <div class="branch-bars-foot">${icon('info', 14)} میانگین پیشرفت کل مجموعه: <b style="color:var(--text-2)">${faNum(overallAvg)}٪</b> • بر اساس میانگین ساده درصد پیشرفت پروژه‌های هر شعبه</div>`;
+      return {
+        label: f.name, color: f.color, count: st.count, delayed: st.delayed,
+        planned: st.avgPlanned, actual: st.avgActual, deviation: st.deviation,
+      };
+    });
+    return `${progressBars(rows)}
+      <div class="branch-bars-foot">${icon('info', 14)} میانگین ساده درصد پیشرفت فعالیت‌های هر ${esc(gSingular())} • انحراف = پیشرفت واقعی منهای برنامه‌ای</div>`;
+  }
+
+  function disciplineProgressChart() {
+    if (!state.projects.length) {
+      return emptyState('activity', 'هنوز فعالیتی ثبت نشده', 'با ثبت فعالیت‌ها و تعیین رشته‌ی کاری، نمودار پیشرفت هر رشته اینجا نمایش داده می‌شود.', `<button type="button" class="btn btn-primary btn-sm" data-action="new-project">${icon('plus', 15)} فعالیت جدید</button>`);
+    }
+    const rows = disciplineStats().filter((x) => x.count > 0).map((x) => ({
+      label: x.d.label, color: x.d.color, count: x.count, delayed: x.delayed,
+      planned: x.avgPlanned, actual: x.avgActual, deviation: x.deviation,
+    }));
+    if (!rows.length) {
+      return emptyState('activity', 'رشته‌ی کاری تعیین نشده', 'برای فعالیت‌ها رشته‌ی کاری انتخاب کنید تا نمودار پیشرفت رشته‌ها ساخته شود.');
+    }
+    return `${progressBars(rows)}
+      <div class="branch-bars-foot">${icon('info', 14)} هفت رشته‌ی کاری: عمران، مکانیکال، لوله‌کشی، برق، ابزار دقیق، رنگ و عایق، پیش‌راه‌اندازی</div>`;
+  }
+
+  // داده‌های نمودار S: میانگین تجمعی پیشرفت برنامه‌ای و واقعی در طول زمان
+  function sCurveSeries() {
+    const list = state.projects;
+    if (!list.length) return null;
+    const DAY = 86400000;
+    const toMs = (iso) => parseISO(iso).getTime();
+    const smooth = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
+    const todayMs = parseISO(todayISO()).getTime();
+    let minMs = Infinity;
+    let maxMs = -Infinity;
+    list.forEach((p) => {
+      if (p.plannedStart) minMs = Math.min(minMs, toMs(p.plannedStart));
+      if (p.plannedEnd) maxMs = Math.max(maxMs, toMs(p.plannedEnd));
+      if (p.actualStart) minMs = Math.min(minMs, toMs(p.actualStart));
+      if (p.actualEnd) maxMs = Math.max(maxMs, toMs(p.actualEnd));
+    });
+    if (!Number.isFinite(minMs) || !Number.isFinite(maxMs)) return null;
+    minMs = Math.min(minMs, todayMs);
+    maxMs = Math.max(maxMs, todayMs);
+    if (maxMs <= minMs) maxMs = minMs + DAY;
+    const pad = 2 * DAY;
+    minMs -= pad;
+    maxMs += pad;
+    const points = [];
+    const N = 36;
+    for (let i = 0; i <= N; i++) points.push(minMs + ((maxMs - minMs) * i) / N);
+    if (todayMs > minMs && todayMs < maxMs) points.push(todayMs);
+    points.sort((a, b) => a - b);
+    const xs = points.filter((v, i) => i === 0 || Math.abs(v - points[i - 1]) > 3600000);
+    const series = xs.map((t) => {
+      let pSum = 0;
+      let aSum = 0;
+      list.forEach((p) => {
+        const ps = p.plannedStart ? toMs(p.plannedStart) : NaN;
+        const pe = p.plannedEnd ? toMs(p.plannedEnd) : NaN;
+        let pf;
+        if (!Number.isFinite(ps) || !Number.isFinite(pe) || pe <= ps) pf = Number.isFinite(pe) && t >= pe ? 1 : 0;
+        else pf = smooth((t - ps) / (pe - ps));
+        pSum += pf;
+
+        const target = clamp(Number(p.actualProgress) || 0, 0, 100) / 100;
+        if (target <= 0) return;
+        const startIso = p.actualStart || p.plannedStart;
+        const astart = startIso ? toMs(startIso) : NaN;
+        if (!Number.isFinite(astart)) { aSum += t >= todayMs ? target : 0; return; }
+        let endMs = p.actualEnd ? toMs(p.actualEnd) : todayMs;
+        if (!p.actualEnd && p.status === 'done') endMs = todayMs;
+        if (endMs <= astart) { aSum += t >= astart ? target : 0; return; }
+        aSum += smooth((t - astart) / (endMs - astart)) * target;
+      });
+      return { t, planned: (pSum / list.length) * 100, actual: (aSum / list.length) * 100 };
+    });
+    return { xs: series, minMs, maxMs, todayMs };
+  }
+
+  function sCurveChart() {
+    const data = sCurveSeries();
+    if (!data) {
+      return emptyState('activity', 'داده‌ای برای نمودار S نیست', 'با ثبت فعالیت‌ها به‌همراه تاریخ‌های برنامه‌ای و واقعی، منحنی S پیشرفت کل پروژه اینجا رسم می‌شود.', `<button type="button" class="btn btn-primary btn-sm" data-action="new-project">${icon('plus', 15)} فعالیت جدید</button>`);
+    }
+    const W = 760;
+    const H = 280;
+    const padL = 46;
+    const padR = 14;
+    const padT = 16;
+    const padB = 34;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const xOf = (t) => padL + ((t - data.minMs) / (data.maxMs - data.minMs)) * plotW;
+    const yOf = (v) => padT + (1 - clamp(v, 0, 100) / 100) * plotH;
+    const line = (key) => data.xs.map((d, i) => `${i ? 'L' : 'M'}${xOf(d.t).toFixed(1)} ${yOf(d[key]).toFixed(1)}`).join(' ');
+    const plannedPath = line('planned');
+    const actualPath = line('actual');
+    const first = data.xs[0];
+    const last = data.xs[data.xs.length - 1];
+    const areaPath = `${actualPath} L${xOf(last.t).toFixed(1)} ${yOf(0).toFixed(1)} L${xOf(first.t).toFixed(1)} ${yOf(0).toFixed(1)} Z`;
+
+    let grid = '';
+    for (let v = 0; v <= 100; v += 25) {
+      const y = yOf(v);
+      grid += `<line x1="${padL}" x2="${W - padR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" class="sc-grid"/><text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" class="sc-axis">${faNum(v)}٪</text>`;
+    }
+    let ticks = '';
+    const tickCount = 6;
+    for (let i = 0; i < tickCount; i++) {
+      const idx = Math.round((i * (data.xs.length - 1)) / (tickCount - 1));
+      const pt = data.xs[idx];
+      const x = xOf(pt.t);
+      const label = formatJalali(isoOf(new Date(pt.t)), { short: true });
+      ticks += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${padT + plotH}" y2="${padT + plotH + 4}" class="sc-grid"/><text x="${x.toFixed(1)}" y="${H - 10}" text-anchor="middle" class="sc-axis">${esc(label)}</text>`;
+    }
+    const todayX = xOf(data.todayMs);
+    const dots = data.xs
+      .filter((_, i) => i % 6 === 0 || i === data.xs.length - 1)
+      .map((d) => `<circle cx="${xOf(d.t).toFixed(1)}" cy="${yOf(d.actual).toFixed(1)}" r="2.8" class="sc-dot-a"><title>${esc(formatJalali(isoOf(new Date(d.t))))} — واقعی ${faNum(Math.round(d.actual))}٪ / برنامه‌ای ${faNum(Math.round(d.planned))}٪</title></circle>`)
+      .join('');
+    const sm = progressSummary(state.projects);
+    const todayTxtX = clamp(todayX + 6, padL + 4, W - padR - 38);
+
+    return `<div class="sc-wrap">
+      <div class="sc-legend">
+        <span class="sc-key"><i class="sc-key-line is-planned"></i> پیشرفت برنامه‌ای <b>${faNum(sm.avgPlanned)}٪</b></span>
+        <span class="sc-key"><i class="sc-key-line is-actual"></i> پیشرفت واقعی <b>${faNum(sm.avgActual)}٪</b></span>
+        <span class="sc-key"><i class="sc-key-line is-today"></i> امروز</span>
+        <span class="sc-key">انحراف فعلی: ${devBadge(sm.deviation)}</span>
+      </div>
+      <div class="sc-svg-wrap">
+        <svg class="sc-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="نمودار S پیشرفت برنامه‌ای و واقعی کل پروژه">
+          <defs>
+            <linearGradient id="sc-area" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#0d9488" stop-opacity="0.26"/>
+              <stop offset="100%" stop-color="#0d9488" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          ${grid}
+          ${ticks}
+          <path d="${areaPath}" fill="url(#sc-area)"/>
+          <path d="${plannedPath}" class="sc-line-planned"/>
+          <path d="${actualPath}" class="sc-line-actual"/>
+          <line x1="${todayX.toFixed(1)}" x2="${todayX.toFixed(1)}" y1="${padT}" y2="${padT + plotH}" class="sc-today"/>
+          <text x="${todayTxtX.toFixed(1)}" y="${padT + 12}" class="sc-today-txt">امروز</text>
+          ${dots}
+        </svg>
+      </div>
+      <div class="branch-bars-foot">${icon('info', 14)} میانگین تجمعی پیشرفت همه فعالیت‌ها بر حسب زمان؛ خط واقعی پس از «امروز» ثابت می‌ماند و خط برنامه‌ای تا پایان برنامه ادامه دارد.</div>
+    </div>`;
   }
 
   function renderDashboard() {
@@ -691,160 +1020,157 @@
     const todayLabel = `${WEEKDAYS[now.getDay()]} ${faNum(jT.jd)} ${J_MONTHS[jT.jm - 1]} ${faNum(jT.jy)}`;
 
     const projects = state.projects;
-    const total = projects.length;
-    const avgProgress = total ? Math.round(average(projects, 'progress')) : 0;
-    const totalBudget = sum(projects, 'budget');
-    const delayed = projects.filter(isDelayed).sort((a, b) => dueState(b).days - dueState(a).days);
-    const active = projects.filter((p) => p.status === 'active');
-    const done = projects.filter((p) => p.status === 'done');
+    const sm = progressSummary(projects);
+    const total = sm.total;
+    const delayed = sm.delayed;
+    const gs = gSingular();
+    const gp = gPlural();
+    const groupCount = state.franchises.length;
+    const delayedPct = total ? Math.round((delayed / total) * 100) : 0;
+
     const attention = projects
-      .filter((p) => ['overdue', 'soon'].includes(dueState(p).key))
-      .sort((a, b) => {
-        const ra = dueState(a).key === 'overdue' ? 0 : 1;
-        const rb = dueState(b).key === 'overdue' ? 0 : 1;
-        if (ra !== rb) return ra - rb;
-        return ra === 0 ? dueState(b).days - dueState(a).days : dueState(a).days - dueState(b).days;
-      })
-      .slice(0, 5);
+      .filter(isDelayed)
+      .sort((a, b) => projectDeviation(a) - projectDeviation(b) || dueState(b).days - dueState(a).days)
+      .slice(0, 6);
 
     const heroLine = total
-      ? delayed.length
-        ? `${faNum(total)} پروژه در ${faNum(state.franchises.length)} فرانشیز دارید؛ ${faNum(delayed.length)} پروژه از تاریخ پایان گذشته و نیازمند پیگیری است.`
-        : `${faNum(total)} پروژه در ${faNum(state.franchises.length)} فرانشیز دارید و همه پروژه‌ها طبق برنامه پیش می‌روند.`
-      : 'برای شروع، اولین فرانشیز و پروژه خود را تعریف کنید تا گزارش‌ها به‌صورت خودکار ساخته شوند.';
+      ? delayed
+        ? `${faNum(total)} فعالیت در ${faNum(groupCount)} ${gp} دارید؛ ${faNum(delayed)} فعالیت دارای تأخیر است و نیازمند پیگیری است.`
+        : `${faNum(total)} فعالیت در ${faNum(groupCount)} ${gp} دارید و همه فعالیت‌ها طبق برنامه پیش می‌روند.`
+      : `برای شروع، اولین ${gs} را تعریف کنید و فعالیت‌های احداث را با تاریخ برنامه‌ای و پیشرفت واقعی ثبت کنید تا گزارش‌ها خودکار ساخته شوند.`;
 
     const hero = `<section class="hero">
       <div class="hero-content">
         <span class="hero-eyebrow">${icon('calendar', 14)} امروز، ${todayLabel}</span>
         <h2>${greeting}، حسین جان 👋</h2>
-        <p>${heroLine}</p>
+        <p>${esc(heroLine)}</p>
       </div>
       <div class="hero-actions">
-        <button type="button" class="btn btn-light" data-action="new-project">${icon('plus', 17)}<span>پروژه جدید</span></button>
-        <button type="button" class="btn btn-glass" data-action="new-franchise">${icon('store', 17)}<span>فرانشیز جدید</span></button>
+        <button type="button" class="btn btn-light" data-action="new-project">${icon('plus', 17)}<span>فعالیت جدید</span></button>
+        <button type="button" class="btn btn-glass" data-action="new-franchise">${icon('building', 17)}<span>${esc(gs)} جدید</span></button>
       </div>
     </section>`;
 
     const kpis = [
-      { label: 'تعداد پروژه‌ها', value: faNum(total), sub: total ? `${faNum(active.length)} در حال انجام • ${faNum(done.length)} تکمیل‌شده` : 'هنوز پروژه‌ای ثبت نشده', iconName: 'folder', tone: 'teal' },
-      { label: 'میانگین پیشرفت', value: `${faNum(avgProgress)}٪`, sub: total ? `میانگین ${faNum(total)} پروژه فعال و تکمیل‌شده` : 'در انتظار ثبت اولین پروژه', iconName: 'target', tone: 'indigo' },
-      { label: 'مجموع بودجه', value: money(totalBudget), money: true, sub: total ? `میانگین ${moneyShort(totalBudget / total)} تومان برای هر پروژه` : 'بودجه‌ای ثبت نشده است', iconName: 'wallet', tone: 'amber' },
-      { label: 'پروژه‌های دارای تأخیر', value: faNum(delayed.length), sub: delayed.length ? 'از تاریخ پایان گذشته‌اند' : 'همه پروژه‌ها طبق برنامه‌اند', iconName: 'alert', tone: 'rose' },
+      {
+        label: 'تعداد فعالیت‌ها', value: faNum(total),
+        sub: total ? `<b>${faNum(sm.active)}</b> در حال انجام • <b>${faNum(sm.done)}</b> تکمیل‌شده` : 'هنوز فعالیتی ثبت نشده',
+        iconName: 'folder', tone: 'teal',
+      },
+      {
+        label: 'میانگین پیشرفت واقعی در برابر برنامه‌ای', value: `${faNum(sm.avgActual)}٪`,
+        sub: total ? `برنامه‌ای: <b>${faNum(sm.avgPlanned)}٪</b> • انحراف ${devText(sm.deviation)}` : 'در انتظار ثبت اولین فعالیت',
+        iconName: 'target', tone: 'indigo',
+      },
+      {
+        label: 'تعداد فعالیت‌های دارای تأخیر', value: faNum(delayed),
+        sub: total ? (delayed ? `<b>${faNum(delayedPct)}٪</b> از کل فعالیت‌ها عقب‌تر از برنامه` : 'همه فعالیت‌ها طبق برنامه‌اند') : 'فعالیتی برای بررسی نیست',
+        iconName: 'alert', tone: 'rose',
+      },
+      {
+        label: 'تعداد باقیمانده', value: faNum(sm.remaining),
+        sub: total ? `<b>${faNum(sm.notStarted)}</b> شروع‌نشده • <b>${faNum(sm.onHold)}</b> متوقف • ${faNum(sm.done)} تکمیل‌شده` : 'همه فعالیت‌ها تکمیل خواهد شد',
+        iconName: 'clock', tone: 'amber',
+      },
     ];
     const kpiHtml = `<div class="kpi-grid">${kpis.map((k) => `<article class="card kpi tone-${k.tone}">
       <span class="kpi-icon">${icon(k.iconName, 22)}</span>
       <div class="kpi-body">
         <div class="kpi-label">${k.label}</div>
-        <div class="kpi-value ${k.money ? 'kpi-money' : ''}">${k.value}</div>
+        <div class="kpi-value">${k.value}</div>
         <div class="kpi-sub">${k.sub}</div>
       </div>
     </article>`).join('')}</div>`;
 
     const charts = `<div class="charts-grid">
-      <section class="card card-pad">
+      <section class="card card-pad chart-span-2">
         <div class="card-head">
-          <div><h3>نمودار پیشرفت هر شعبه</h3><p>میانگین درصد پیشرفت پروژه‌های هر فرانشیز</p></div>
-          <button type="button" class="card-link" data-action="goto" data-view="compare">مقایسه کامل ${icon('chevronLeft', 14)}</button>
+          <div><h3>نمودار S پیشرفت کل پروژه</h3><p>مقایسه منحنی پیشرفت تجمعی برنامه‌ای و واقعی در طول زمان</p></div>
+          <span class="chip">${icon('activity', 13)} ${faNum(total)} فعالیت</span>
         </div>
-        ${branchProgressChart()}
+        ${sCurveChart()}
       </section>
       <section class="card card-pad">
-        <div class="card-head"><div><h3>وضعیت پروژه‌ها</h3><p>توزیع پروژه‌ها بر اساس وضعیت</p></div></div>
-        ${total ? statusDonut(projects) : emptyState('folder', 'هنوز پروژه‌ای ندارید', 'با ایجاد اولین پروژه، نمودار وضعیت اینجا نمایش داده می‌شود.')}
+        <div class="card-head">
+          <div><h3>نمودار پیشرفت هر ${esc(gs)}</h3><p>میانگین پیشرفت برنامه‌ای و واقعی به تفکیک ${esc(gs)}</p></div>
+          <button type="button" class="card-link" data-action="goto" data-view="compare">مقایسه کامل ${icon('chevronLeft', 14)}</button>
+        </div>
+        ${groupProgressChart()}
+      </section>
+      <section class="card card-pad">
+        <div class="card-head">
+          <div><h3>نمودار پیشرفت هر رشته‌ی کاری</h3><p>میانگین پیشرفت برنامه‌ای و واقعی به تفکیک رشته</p></div>
+        </div>
+        ${disciplineProgressChart()}
       </section>
     </div>`;
 
     const attentionRows = attention.map((p) => {
       const f = getFranchise(p.franchiseId);
-      const st = dueState(p);
-      return `<button type="button" class="upcoming-row" data-action="edit-project" data-id="${p.id}" title="ویرایش پروژه">
-        <span class="prio-bar" style="--pc:${st.key === 'overdue' ? '#ef4444' : '#f59e0b'}"></span>
+      return `<button type="button" class="upcoming-row" data-action="edit-project" data-id="${p.id}" title="ویرایش فعالیت">
+        <span class="prio-bar" style="--pc:#ef4444"></span>
         <span class="upcoming-main">
           <strong>${esc(p.title)}</strong>
-          <span>${esc(f ? f.name : 'بدون فرانشیز')} • ${esc(p.manager || 'بدون مسئول')} • پیشرفت ${faNum(p.progress)}٪</span>
+          <span>${esc(f ? f.name : 'بدون ' + gs)} • ${esc(disciplineLabel(p.discipline))} • برنامه‌ای ${faNum(p.plannedProgress)}٪ / واقعی ${faNum(p.actualProgress)}٪</span>
         </span>
+        ${devBadge(projectDeviation(p))}
         ${projectDuePill(p)}
       </button>`;
     }).join('');
-
-    const budgetByBranch = state.franchises
-      .map((f) => ({ f, budget: sum(franchiseProjects(f.id), 'budget'), count: franchiseProjects(f.id).length }))
-      .filter((x) => x.budget > 0)
-      .sort((a, b) => b.budget - a.budget);
-    const budgetBar = budgetByBranch.map((x) => `<i style="width:${totalBudget ? ((x.budget / totalBudget) * 100).toFixed(2) : 0}%;background:${esc(x.f.color)}" title="${esc(x.f.name)}: ${money(x.budget)}"></i>`).join('');
-    const budgetList = budgetByBranch.slice(0, 5).map((x) => {
-      const share = totalBudget ? Math.round((x.budget / totalBudget) * 100) : 0;
-      return `<li class="budget-item">
-        <span class="dot" style="background:${esc(x.f.color)}"></span>
-        <span class="name">${esc(x.f.name)}</span>
-        <span class="nums"><b>${moneyShort(x.budget)}</b> تومان • ${faNum(x.count)} پروژه</span>
-        <span class="badge no-dot b-slate">${faNum(share)}٪</span>
-      </li>`;
-    }).join('');
-    const budgetHtml = totalBudget > 0
-      ? `<div class="budget-top">
-          <div><div class="lbl">مجموع بودجه پروژه‌ها</div><div class="big">${money(totalBudget)}</div></div>
-          <div class="budget-nums">
-            <div><span class="lbl">تعداد پروژه</span><b>${faNum(total)}</b></div>
-            <div><span class="lbl">میانگین هر پروژه</span><b>${moneyShort(total / total)} تومان</b></div>
-          </div>
-        </div>
-        <div class="budget-bar" role="img" aria-label="نمودار سهم بودجه هر فرانشیز">${budgetBar}</div>
-        <ul class="budget-list">${budgetList}</ul>`
-      : emptyState('wallet', 'بودجه‌ای ثبت نشده', 'با ایجاد یا ویرایش پروژه‌ها، بودجه آن‌ها را وارد کنید.');
 
     return `${hero}${kpiHtml}${charts}
       <div class="dash-grid">
         <section class="card card-pad">
           <div class="card-head">
-            <div><h3>پروژه‌های نیازمند توجه</h3><p>پروژه‌های دارای تأخیر و پروژه‌هایی که تا ۷ روز دیگر به پایان می‌رسند</p></div>
-            ${delayed.length ? `<span class="badge b-rose">${faNum(delayed.length)} دارای تأخیر</span>` : ''}
+            <div><h3>فعالیت‌های دارای تأخیر</h3><p>فعالیت‌هایی که پیشرفت واقعی آن‌ها از برنامه عقب‌تر است یا از پایان برنامه‌ای گذشته‌اند</p></div>
+            ${delayed ? `<span class="badge b-rose">${faNum(delayed)} دارای تأخیر</span>` : ''}
           </div>
-          ${attentionRows || emptyState('checkCircle', 'همه‌چیز طبق برنامه است', 'در حال حاضر هیچ پروژه دارای تأخیر یا نزدیک به مهلت وجود ندارد.')}
+          ${attentionRows || emptyState('checkCircle', 'هیچ فعالیتی دارای تأخیر نیست', 'در حال حاضر همه فعالیت‌های ثبت‌شده طبق برنامه پیش می‌روند یا به پایان رسیده‌اند.')}
         </section>
         <section class="card card-pad">
-          <div class="card-head"><div><h3>بودجه به تفکیک فرانشیز</h3><p>سهم هر شعبه از مجموع بودجه پروژه‌ها</p></div></div>
-          ${budgetHtml}
+          <div class="card-head"><div><h3>وضعیت فعالیت‌ها</h3><p>توزیع فعالیت‌ها بر اساس وضعیت</p></div></div>
+          ${total ? statusDonut(projects) : emptyState('folder', 'هنوز فعالیتی ثبت نشده', 'با ثبت اولین فعالیت، نمودار وضعیت اینجا نمایش داده می‌شود.')}
         </section>
       </div>`;
   }
 
   /* ========================================================================
-     ۷) فرانشیزها
+     ۷) گروه‌بندی‌ها (واحدها / نواحی / رشته‌ها / پیمانکاران)
      ======================================================================== */
   function branchCard(f) {
     const st = franchiseStats(f);
+    const gs = gSingular();
     return `<article class="branch-card" style="--bc:${esc(f.color)};--pc:${esc(f.color)}">
       <div class="branch-top">
-        <span class="branch-icon">${icon('store', 22)}</span>
+        <span class="branch-icon">${icon('building', 22)}</span>
         <div>
           <h3>${esc(f.name)}</h3>
           <div class="branch-code">
-            <span>${icon('mapPin', 13)} ${esc(f.city || 'بدون شهر')}</span>
+            <span>${icon('mapPin', 13)} ${esc(f.city || 'موقعیت ثبت نشده')}</span>
             <span>${esc(f.code || '')}</span>
           </div>
         </div>
-        <span class="badge no-dot b-teal">${faNum(st.count)} پروژه</span>
+        <span class="badge no-dot b-teal">${faNum(st.count)} فعالیت</span>
       </div>
       <p class="branch-desc">${esc(f.description || 'بدون توضیحات')}</p>
       <div class="branch-meta">
-        <span>${icon('user', 13)} مدیر: ${esc(f.manager || '—')}</span>
+        <span>${icon('user', 13)} مسئول: ${esc(f.manager || '—')}</span>
         ${f.phone ? `<span>${icon('phone', 13)} ${esc(f.phone)}</span>` : ''}
-        ${f.openedAt ? `<span>${icon('calendar', 13)} افتتاح: ${formatJalali(f.openedAt, { short: true })}</span>` : ''}
+        ${f.openedAt ? `<span>${icon('calendar', 13)} شروع به کار: ${formatJalali(f.openedAt, { short: true })}</span>` : ''}
       </div>
       <div class="branch-stats">
-        <div class="branch-stat"><b>${faNum(st.avg)}٪</b><span>میانگین پیشرفت</span></div>
-        <div class="branch-stat"><b title="${esc(money(st.budget))}">${moneyTiny(st.budget)}</b><span>مجموع بودجه</span></div>
-        <div class="branch-stat"><b>${faNum(st.count)}</b><span>تعداد پروژه</span></div>
+        <div class="branch-stat"><b>${faNum(st.avgActual)}٪</b><span>پیشرفت واقعی</span></div>
+        <div class="branch-stat"><b>${faNum(st.avgPlanned)}٪</b><span>پیشرفت برنامه‌ای</span></div>
+        <div class="branch-stat"><b>${faNum(st.count)}</b><span>تعداد فعالیت</span></div>
         <div class="branch-stat ${st.delayed ? 'is-danger' : ''}"><b>${faNum(st.delayed)}</b><span>دارای تأخیر</span></div>
       </div>
-      <div class="project-progress-row"><span>پیشرفت کلی شعبه</span><b>${faNum(st.avg)}٪</b></div>
-      <div class="progress lg"><i style="width:${st.avg}%"></i></div>
+      <div class="project-progress-row"><span>انحراف پیشرفت واقعی از برنامه‌ای ${devBadge(st.deviation)}</span><b>${faNum(st.avgActual)}٪ از ${faNum(st.avgPlanned)}٪</b></div>
+      <div class="progress lg"><i style="width:${clamp(st.avgActual, 0, 100)}%"></i></div>
       <div class="branch-foot">
-        <button type="button" class="btn btn-soft btn-sm" data-action="franchise-projects" data-id="${f.id}" title="مشاهده پروژه‌های ${esc(f.name)}">${icon('folder', 15)} مشاهده پروژه‌ها</button>
+        <button type="button" class="btn btn-soft btn-sm" data-action="franchise-projects" data-id="${f.id}" title="مشاهده فعالیت‌های ${esc(f.name)}">${icon('folder', 15)} مشاهده فعالیت‌ها</button>
         <div class="project-actions">
-          <button type="button" class="icon-btn sm" data-action="edit-franchise" data-id="${f.id}" title="ویرایش فرانشیز" aria-label="ویرایش ${esc(f.name)}">${icon('edit', 16)}</button>
-          <button type="button" class="icon-btn sm danger" data-action="delete-franchise" data-id="${f.id}" title="حذف فرانشیز" aria-label="حذف ${esc(f.name)}">${icon('trash', 16)}</button>
+          <button type="button" class="icon-btn sm" data-action="edit-franchise" data-id="${f.id}" title="ویرایش ${esc(gs)}" aria-label="ویرایش ${esc(f.name)}">${icon('edit', 16)}</button>
+          <button type="button" class="icon-btn sm danger" data-action="delete-franchise" data-id="${f.id}" title="حذف ${esc(gs)}" aria-label="حذف ${esc(f.name)}">${icon('trash', 16)}</button>
         </div>
       </div>
     </article>`;
@@ -853,34 +1179,34 @@
   function renderFranchises() {
     const list = state.franchises;
     const withDelay = list.filter((f) => franchiseStats(f).delayed > 0).length;
+    const gs = gSingular();
+    const gp = gPlural();
     return `<div class="section-head">
-        <div><h2>${icon('store', 18)} فرانشیزها و شعبه‌ها</h2><p>${faNum(list.length)} فرانشیز • ${faNum(state.projects.length)} پروژه • ${faNum(withDelay)} شعبه دارای پروژه تأخیردار</p></div>
-        <button type="button" class="btn btn-primary" data-action="new-franchise">${icon('plus', 17)}<span>فرانشیز جدید</span></button>
+        <div><h2>${icon('building', 18)} ${esc(gp)}</h2><p>${faNum(list.length)} ${esc(gs)} • ${faNum(state.projects.length)} فعالیت • ${faNum(withDelay)} ${esc(gs)} دارای فعالیت تأخیردار</p></div>
+        <button type="button" class="btn btn-primary" data-action="new-franchise">${icon('plus', 17)}<span>${esc(gs)} جدید</span></button>
       </div>
       ${list.length
         ? `<div class="project-grid">${list.map(branchCard).join('')}</div>`
-        : `<div class="card">${emptyState('store', 'هنوز فرانشیزی تعریف نشده است', 'اولین شعبه یا فرانشیز را ایجاد کنید تا بتوانید پروژه‌ها را به آن اختصاص دهید.', `<button type="button" class="btn btn-primary btn-sm" data-action="new-franchise">${icon('plus', 15)} ایجاد فرانشیز</button>`)}</div>`}`;
+        : `<div class="card">${emptyState('building', `هنوز ${gIndef()} تعریف نشده است`, `اولین ${gs} را ایجاد کنید تا بتوانید فعالیت‌ها را به آن اختصاص دهید.`, `<button type="button" class="btn btn-primary btn-sm" data-action="new-franchise">${icon('plus', 15)} ایجاد ${esc(gs)}</button>`)}</div>`}`;
   }
 
-
   /* ========================================================================
-     ۸) مقایسه شعبه‌ها
+     ۸) مقایسه گروه‌بندی‌ها
      ======================================================================== */
   function renderCompare() {
+    const gs = gSingular();
+    const gp = gPlural();
     const list = state.franchises.map((f) => ({ f, st: franchiseStats(f) }));
     const head = `<div class="section-head">
-      <div><h2>${icon('compare', 18)} مقایسه شعبه‌ها</h2><p>مقایسه میانگین پیشرفت، تعداد پروژه‌ها، بودجه و تأخیر فرانشیزها</p></div>
-      <button type="button" class="btn btn-ghost btn-sm" data-action="goto" data-view="franchises">${icon('store', 15)} مدیریت فرانشیزها</button>
+      <div><h2>${icon('compare', 18)} مقایسه ${esc(gp)}</h2><p>مقایسه میانگین پیشرفت برنامه‌ای و واقعی، تعداد فعالیت‌ها، تأخیر و وضعیت ${esc(gp)}</p></div>
+      <button type="button" class="btn btn-ghost btn-sm" data-action="goto" data-view="franchises">${icon('building', 15)} مدیریت ${esc(gp)}</button>
     </div>`;
     if (!list.length) {
-      return `${head}<div class="card">${emptyState('store', 'فرانشیزی برای مقایسه وجود ندارد', 'ابتدا حداقل یک فرانشیز و چند پروژه برای آن تعریف کنید.', `<button type="button" class="btn btn-primary btn-sm" data-action="new-franchise">${icon('plus', 15)} ایجاد فرانشیز</button>`)}</div>`;
+      return `${head}<div class="card">${emptyState('building', `${gs} برای مقایسه وجود ندارد`, `ابتدا حداقل ${gIndef()} و چند فعالیت برای آن تعریف کنید.`, `<button type="button" class="btn btn-primary btn-sm" data-action="new-franchise">${icon('plus', 15)} ایجاد ${esc(gs)}</button>`)}</div>`;
     }
 
-    const ranked = list.slice().sort((a, b) => b.st.avg - a.st.avg || b.st.count - a.st.count);
-    const totalBudget = sum(state.projects, 'budget');
-    const totalProjects = state.projects.length;
-    const overallAvg = totalProjects ? Math.round(average(state.projects, 'progress')) : 0;
-    const totalDelayed = state.projects.filter(isDelayed).length;
+    const overall = progressSummary(state.projects);
+    const ranked = list.slice().sort((a, b) => b.st.avgActual - a.st.avgActual || b.st.count - a.st.count);
 
     const rows = ranked.map(({ f, st }, i) => {
       const chips = PROJECT_STATUSES
@@ -888,97 +1214,153 @@
         .filter((x) => x.c > 0)
         .map((x) => `<span class="chip">${x.s.label}: ${faNum(x.c)}</span>`)
         .join('') || '<span class="muted">—</span>';
-      return `<tr>
+      return `<tr class="${st.delayed ? 'row-delayed' : ''}">
         <td><span class="rank ${i === 0 ? 'top1' : i === 1 ? 'top2' : i === 2 ? 'top3' : ''}">${faNum(i + 1)}</span></td>
         <td><span class="cmp-branch"><span class="dot" style="background:${esc(f.color)}"></span><span>${esc(f.name)}<small>${esc(f.city || '')}${f.code ? ' • ' + esc(f.code) : ''}</small></span></span></td>
         <td>${faNum(st.count)}</td>
-        <td><div class="cmp-bar"><div class="progress" style="--pc:${esc(f.color)}"><i style="width:${st.avg}%"></i></div><b>${faNum(st.avg)}٪</b></div></td>
-        <td title="${esc(money(st.budget))}" class="nowrap">${moneyShort(st.budget)} <span class="muted">تومان</span></td>
-        <td>${st.delayed ? `<span class="badge b-rose">${faNum(st.delayed)} پروژه</span>` : '<span class="badge b-green no-dot">بدون تأخیر</span>'}</td>
+        <td class="nowrap">${faNum(st.avgPlanned)}٪</td>
+        <td><div class="cmp-bar"><div class="progress" style="--pc:${esc(f.color)}"><i style="width:${clamp(st.avgActual, 0, 100)}%"></i></div><b>${faNum(st.avgActual)}٪</b></div></td>
+        <td>${devBadge(st.deviation)}</td>
+        <td>${st.delayed ? `<span class="badge b-rose">${faNum(st.delayed)} فعالیت</span>` : '<span class="badge b-green no-dot">بدون تأخیر</span>'}</td>
+        <td>${faNum(st.remaining)}</td>
         <td><div class="cmp-status-chips">${chips}</div></td>
       </tr>`;
     }).join('');
 
     const table = `<div class="card table-wrap">
       <table class="table compare-table">
-        <thead><tr><th>رتبه</th><th>فرانشیز</th><th>تعداد پروژه</th><th>میانگین پیشرفت</th><th>مجموع بودجه</th><th>دارای تأخیر</th><th>ترکیب وضعیت</th></tr></thead>
+        <thead><tr><th>رتبه</th><th>${esc(gs)}</th><th>تعداد فعالیت</th><th>میانگین برنامه‌ای</th><th>میانگین واقعی</th><th>انحراف</th><th>دارای تأخیر</th><th>باقیمانده</th><th>ترکیب وضعیت</th></tr></thead>
         <tbody>${rows}</tbody>
-        <tfoot><tr><td></td><td>مجموع / میانگین کل</td><td>${faNum(totalProjects)}</td><td><div class="cmp-bar"><b style="width:auto">${faNum(overallAvg)}٪</b></div></td><td class="nowrap">${moneyShort(totalBudget)} <span class="muted">تومان</span></td><td>${faNum(totalDelayed)}</td><td></td></tr></tfoot>
+        <tfoot><tr><td></td><td>مجموع / میانگین کل</td><td>${faNum(overall.total)}</td><td>${faNum(overall.avgPlanned)}٪</td><td>${faNum(overall.avgActual)}٪</td><td>${devBadge(overall.deviation)}</td><td>${faNum(overall.delayed)}</td><td>${faNum(overall.remaining)}</td><td></td></tr></tfoot>
       </table>
     </div>`;
 
     const cols = list.map(({ f, st }) => {
-      const shortName = f.name.replace(/^فرانشیز\s*/, '') || f.name;
+      const shortName = f.name.length > 16 ? f.name.slice(0, 15) + '…' : f.name;
       return `<div class="cb-col">
-        <span class="cb-val">${faNum(st.avg)}٪</span>
-        <div class="cb-track" role="img" aria-label="${esc(f.name)}: میانگین پیشرفت ${faNum(st.avg)} درصد"><div class="cb-fill" style="height:${st.avg}%;--cb:${esc(f.color)}"></div></div>
+        <div class="cb-duo">
+          <div class="cb-single" title="میانگین برنامه‌ای: ${faNum(st.avgPlanned)}٪">
+            <span class="cb-val">${faNum(st.avgPlanned)}٪</span>
+            <div class="cb-track" role="img" aria-label="${esc(f.name)}: میانگین پیشرفت برنامه‌ای ${faNum(st.avgPlanned)} درصد"><div class="cb-fill is-planned" style="height:${clamp(st.avgPlanned, 0, 100)}%"></div></div>
+          </div>
+          <div class="cb-single" title="میانگین واقعی: ${faNum(st.avgActual)}٪">
+            <span class="cb-val">${faNum(st.avgActual)}٪</span>
+            <div class="cb-track" role="img" aria-label="${esc(f.name)}: میانگین پیشرفت واقعی ${faNum(st.avgActual)} درصد"><div class="cb-fill" style="height:${clamp(st.avgActual, 0, 100)}%;--cb:${esc(f.color)}"></div></div>
+          </div>
+        </div>
         <span class="cb-label" title="${esc(f.name)}">${esc(shortName)}</span>
       </div>`;
     }).join('');
     const chart = `<section class="card card-pad">
-      <div class="card-head"><div><h3>نمودار مقایسه پیشرفت</h3><p>میانگین درصد پیشرفت پروژه‌های هر شعبه</p></div><span class="chip">${icon('target', 13)} میانگین کل ${faNum(overallAvg)}٪</span></div>
-      <div class="compare-bars">${cols}</div>
+      <div class="card-head">
+        <div><h3>نمودار مقایسه پیشرفت ${esc(gp)}</h3><p>میانگین درصد پیشرفت برنامه‌ای (ستون کنار) و واقعی (ستون رنگی) هر ${esc(gs)}</p></div>
+        <span class="chip">${icon('target', 13)} میانگین کل برنامه‌ای ${faNum(overall.avgPlanned)}٪ / واقعی ${faNum(overall.avgActual)}٪</span>
+      </div>
+      <div class="compare-bars dual">${cols}</div>
     </section>`;
 
     const breakdown = list.map(({ f, st }) => {
-      const items = st.list.slice().sort((a, b) => PROJECT_STATUS_ORDER[a.status] - PROJECT_STATUS_ORDER[b.status] || (a.endDate || '9999').localeCompare(b.endDate || '9999'));
+      const items = st.list.slice().sort((a, b) => PROJECT_STATUS_ORDER[a.status] - PROJECT_STATUS_ORDER[b.status] || projectDeviation(a) - projectDeviation(b));
       return `<article class="card breakdown-card" style="--pc:${esc(f.color)}">
         <div class="breakdown-head">
           <span class="dot" style="background:${esc(f.color)}"></span>
           <strong>${esc(f.name)}</strong>
-          <span class="chip">${faNum(st.count)} پروژه</span>
-          <span class="chip">${faNum(st.avg)}٪</span>
+          <span class="chip">${faNum(st.count)} فعالیت</span>
+          ${devBadge(st.deviation)}
         </div>
         ${items.length
-          ? `<div class="breakdown-list">${items.map((p) => `<div class="breakdown-item">
-              <span class="name" title="${esc(p.title)}">${esc(p.title)}</span>
-              <span class="badge no-dot b-${PROJECT_STATUS_MAP[p.status].badge}">${PROJECT_STATUS_MAP[p.status].label}</span>
-              <div class="progress"><i style="width:${p.progress}%"></i></div>
-              <b>${faNum(p.progress)}٪</b>
-            </div>`).join('')}</div>`
-          : '<div class="muted" style="font-size:12px">هنوز پروژه‌ای برای این شعبه ثبت نشده است.</div>'}
+          ? `<div class="breakdown-list">${items.map((p) => {
+              const stt = PROJECT_STATUS_MAP[p.status] || PROJECT_STATUS_MAP.notstarted;
+              return `<div class="breakdown-item bd-act ${isDelayed(p) ? 'is-delayed' : ''}">
+                <span class="name" title="${esc(p.title)}">${esc(p.title)}</span>
+                <span class="badge no-dot b-${stt.badge}">${stt.label}</span>
+                <span class="bd-vals" title="برنامه‌ای / واقعی">${faNum(p.plannedProgress)}٪ ← <b>${faNum(p.actualProgress)}٪</b></span>
+                ${devBadge(projectDeviation(p))}
+              </div>`;
+            }).join('')}</div>`
+          : `<div class="muted" style="font-size:12px">هنوز فعالیتی برای این ${esc(gs)} ثبت نشده است.</div>`}
       </article>`;
     }).join('');
 
     return `${head}
       <div class="compare-stack">${table}${chart}</div>
-      <div class="section-head" style="margin-top:4px"><div><h3 style="font-size:14.5px;font-weight:800">جزئیات پروژه‌های هر شعبه</h3></div></div>
+      <div class="section-head" style="margin-top:4px"><div><h3 style="font-size:14.5px;font-weight:800">جزئیات فعالیت‌های هر ${esc(gs)}</h3><p>مقایسه پیشرفت برنامه‌ای و واقعی هر فعالیت؛ فعالیت‌های دارای تأخیر با رنگ قرمز مشخص شده‌اند.</p></div></div>
       <div class="breakdown-grid">${breakdown}</div>`;
   }
 
   /* ========================================================================
-     ۹) پروژه‌ها
+     ۹) فعالیت‌ها
      ======================================================================== */
+  function hasProjectFilter() {
+    const f = ui.projectFilters;
+    return !!(f.q.trim() || f.franchise !== 'all' || f.discipline !== 'all' || f.contractor !== 'all' || f.status !== 'all');
+  }
+
   function filteredProjects() {
     const f = ui.projectFilters;
     const q = normalizeFaText(f.q);
     return state.projects
       .filter((p) => {
         if (f.franchise !== 'all' && p.franchiseId !== f.franchise) return false;
+        if (f.discipline !== 'all' && p.discipline !== f.discipline) return false;
+        if (f.contractor !== 'all' && p.contractor !== f.contractor) return false;
         if (f.status !== 'all' && p.status !== f.status) return false;
         if (q) {
           const fr = getFranchise(p.franchiseId);
-          const hay = normalizeFaText([p.title, p.description, p.manager, fr ? fr.name : '', fr ? fr.city : ''].join(' '));
+          const hay = normalizeFaText([p.title, p.description, p.contractor, p.manager, disciplineLabel(p.discipline), fr ? fr.name : '', fr ? fr.city : ''].join(' '));
           if (!hay.includes(q)) return false;
         }
         return true;
       })
-      .sort((a, b) => PROJECT_STATUS_ORDER[a.status] - PROJECT_STATUS_ORDER[b.status] || (a.endDate || '9999-12-31').localeCompare(b.endDate || '9999-12-31'));
+      .sort((a, b) => {
+        const so = PROJECT_STATUS_ORDER[a.status] - PROJECT_STATUS_ORDER[b.status];
+        if (so) return so;
+        const da = isDelayed(a) ? 0 : 1;
+        const db = isDelayed(b) ? 0 : 1;
+        if (da !== db) return da - db;
+        return (a.plannedEnd || '9999-12-31').localeCompare(b.plannedEnd || '9999-12-31');
+      });
+  }
+
+  function projectToolbar() {
+    const f = ui.projectFilters;
+    const gs = gSingular();
+    const gp = gPlural();
+    const groupOpts = [{ value: 'all', label: `همه ${gp}` }, ...state.franchises.map((x) => ({ value: x.id, label: x.name }))];
+    const discOpts = [{ value: 'all', label: 'همه رشته‌های کاری' }, ...DISCIPLINES.map((d) => ({ value: d.id, label: d.label }))];
+    const contractorOpts = [{ value: 'all', label: 'همه پیمانکاران' }, ...allContractors().map((c) => ({ value: c, label: c }))];
+    if (f.contractor !== 'all' && !contractorOpts.some((o) => o.value === f.contractor)) contractorOpts.push({ value: f.contractor, label: f.contractor });
+    const statusOpts = [{ value: 'all', label: 'همه وضعیت‌ها' }, ...PROJECT_STATUSES.map((s) => ({ value: s.id, label: s.label }))];
+    const options = (items, selected) => items.map((o) => `<option value="${esc(o.value)}" ${o.value === selected ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
+
+    return `<div class="card page-toolbar act-toolbar">
+      <div class="search-box"><span data-icon="search"></span><input id="project-search" class="input" type="search" placeholder="جستجو در عنوان، پیمانکار، مسئول، ${esc(gs)}…" value="${esc(f.q)}" data-input="1" data-pfilter="q" autocomplete="off" aria-label="جستجوی فعالیت‌ها"></div>
+      <div class="select-wrap"><span data-icon="building"></span><select class="input" data-pfilter="franchise" aria-label="فیلتر بر اساس ${esc(gs)}">${options(groupOpts, f.franchise)}</select></div>
+      <div class="select-wrap"><span data-icon="activity"></span><select class="input" data-pfilter="discipline" aria-label="فیلتر بر اساس رشته‌ی کاری">${options(discOpts, f.discipline)}</select></div>
+      <div class="select-wrap"><span data-icon="users"></span><select class="input" data-pfilter="contractor" aria-label="فیلتر بر اساس پیمانکار">${options(contractorOpts, f.contractor)}</select></div>
+      <div class="select-wrap"><span data-icon="circle"></span><select class="input" data-pfilter="status" aria-label="فیلتر بر اساس وضعیت">${options(statusOpts, f.status)}</select></div>
+      ${hasProjectFilter() ? `<button type="button" class="btn btn-ghost btn-sm" data-action="clear-project-filters">${icon('x', 14)} پاک کردن فیلترها</button>` : ''}
+    </div>`;
   }
 
   function projectCard(p) {
     const f = getFranchise(p.franchiseId);
-    const st = PROJECT_STATUS_MAP[p.status] || PROJECT_STATUS_MAP.pending;
+    const d = DISCIPLINE_MAP[p.discipline] || DISCIPLINES[0];
+    const st = PROJECT_STATUS_MAP[p.status] || PROJECT_STATUS_MAP.notstarted;
     const delayed = isDelayed(p);
+    const dev = projectDeviation(p);
     const ts = projectTasks(p.id);
-    const clDone = ts.reduce((acc, t) => acc + t.checklist.filter((c) => c.done).length, 0);
     const clTotal = ts.reduce((acc, t) => acc + t.checklist.length, 0);
-    const due = dueState(p);
-    return `<article class="project-card" style="--pc:${esc(f ? f.color : '#0d9488')}">
+    const clDone = ts.reduce((acc, t) => acc + t.checklist.filter((c) => c.done).length, 0);
+    const actualText = p.actualStart
+      ? `${formatJalali(p.actualStart, { short: true })} تا ${p.actualEnd ? formatJalali(p.actualEnd, { short: true }) : (p.status === 'done' ? 'تکمیل' : 'ادامه دارد')}`
+      : 'هنوز شروع نشده';
+
+    return `<article class="project-card act-card ${delayed ? 'is-delayed' : ''}" style="--pc:${esc(d.color)}">
       <div class="project-top">
-        <span class="project-icon">${icon('folder', 21)}</span>
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end">
-          ${delayed ? `<span class="badge b-rose">${faNum(due.days)} روز تأخیر</span>` : ''}
+        <span class="project-icon" title="${esc(d.label)}">${icon('hardHat', 21)}</span>
+        <div class="act-badges">
+          ${delayed ? `<span class="badge b-rose">${icon('alert', 12)} دارای تأخیر</span>` : ''}
           <span class="badge b-${st.badge}">${st.label}</span>
         </div>
       </div>
@@ -987,54 +1369,193 @@
         <p class="project-desc">${esc(p.description || 'بدون توضیحات')}</p>
       </div>
       <div class="project-meta">
-        <span>${icon('store', 14)} ${esc(f ? f.name : 'بدون فرانشیز')}</span>
+        ${branchChip(f)}
+        ${disciplineChip(p.discipline)}
+        ${p.contractor ? `<span>${icon('users', 14)} ${esc(p.contractor)}</span>` : ''}
         <span>${icon('user', 14)} ${esc(p.manager || 'بدون مسئول')}</span>
-        <span>${icon('calendar', 14)} ${formatJalali(p.startDate, { short: true })} تا ${formatJalali(p.endDate, { short: true })}</span>
       </div>
-      <div class="project-progress-row"><span>درصد پیشرفت</span><b>${faNum(p.progress)}٪</b></div>
-      <div class="progress lg"><i style="width:${p.progress}%"></i></div>
-      <div class="project-stats">
-        <span class="chip">${icon('wallet', 12)} ${moneyShort(p.budget)} تومان</span>
-        <span class="chip">${icon('tasks', 12)} ${faNum(ts.length)} وظیفه</span>
-        ${clTotal ? `<span class="chip">${icon('check', 12)} ${faNum(clDone)} از ${faNum(clTotal)} مورد چک‌لیست</span>` : ''}
+      <div class="act-dates">
+        <div><span>${icon('calendar', 13)} برنامه‌ای</span><b>${formatJalali(p.plannedStart, { short: true })} تا ${formatJalali(p.plannedEnd, { short: true })}</b></div>
+        <div><span>${icon('clock', 13)} واقعی</span><b>${esc(actualText)}</b></div>
+      </div>
+      <div class="act-progress">
+        <div class="ap-row">
+          <span class="ap-label">پیشرفت برنامه‌ای</span>
+          <div class="progress is-planned"><i style="width:${clamp(p.plannedProgress, 0, 100)}%"></i></div>
+          <b>${faNum(p.plannedProgress)}٪</b>
+        </div>
+        <div class="ap-row">
+          <span class="ap-label">پیشرفت واقعی</span>
+          <div class="progress is-actual"><i style="width:${clamp(p.actualProgress, 0, 100)}%"></i></div>
+          <b>${faNum(p.actualProgress)}٪</b>
+        </div>
+        <div class="ap-dev">انحراف خودکار: ${devBadge(dev)}${delayed ? '<span class="ap-warn">نیازمند پیگیری</span>' : ''}</div>
       </div>
       <div class="project-foot">
-        <span>${projectDuePill(p)}</span>
+        <div class="act-foot-left">
+          ${projectDuePill(p)}
+          ${ts.length ? `<span class="chip">${icon('tasks', 12)} ${faNum(ts.length)} وظیفه${clTotal ? ` • ${faNum(clDone)} از ${faNum(clTotal)} مورد` : ''}</span>` : ''}
+        </div>
         <div class="project-actions">
-          <button type="button" class="btn btn-soft btn-sm" data-action="project-tasks" data-id="${p.id}" title="وظایف و چک‌لیست ${esc(p.title)}">${icon('tasks', 15)} وظایف</button>
-          <button type="button" class="icon-btn sm" data-action="edit-project" data-id="${p.id}" title="ویرایش پروژه" aria-label="ویرایش ${esc(p.title)}">${icon('edit', 16)}</button>
-          <button type="button" class="icon-btn sm danger" data-action="delete-project" data-id="${p.id}" title="حذف پروژه" aria-label="حذف ${esc(p.title)}">${icon('trash', 16)}</button>
+          <button type="button" class="btn btn-soft btn-sm" data-action="project-tasks" data-id="${p.id}" title="وظایف ${esc(p.title)}">${icon('tasks', 15)} وظایف</button>
+          <button type="button" class="icon-btn sm" data-action="edit-project" data-id="${p.id}" title="ویرایش فعالیت" aria-label="ویرایش ${esc(p.title)}">${icon('edit', 16)}</button>
+          <button type="button" class="icon-btn sm danger" data-action="delete-project" data-id="${p.id}" title="حذف فعالیت" aria-label="حذف ${esc(p.title)}">${icon('trash', 16)}</button>
         </div>
       </div>
     </article>`;
   }
 
   function renderProjects() {
-    const f = ui.projectFilters;
     const list = filteredProjects();
-    const hasFilter = !!(f.q.trim() || f.franchise !== 'all' || f.status !== 'all');
-    const franchiseOpts = [{ value: 'all', label: 'همه فرانشیزها' }, ...state.franchises.map((x) => ({ value: x.id, label: x.name }))];
-    const statusOpts = [{ value: 'all', label: 'همه وضعیت‌ها' }, ...PROJECT_STATUSES.map((s) => ({ value: s.id, label: s.label }))];
-    const options = (items, selected) => items.map((o) => `<option value="${esc(o.value)}" ${o.value === selected ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
-    const activeFranchise = f.franchise !== 'all' ? getFranchise(f.franchise) : null;
-
+    const sm = progressSummary(state.projects);
+    const filtered = hasProjectFilter();
+    const gs = gSingular();
     return `<div class="section-head">
-        <div><h2>${icon('folder', 18)} پروژه‌ها</h2><p>${faNum(state.projects.length)} پروژه • ${faNum(state.projects.filter((p) => p.status === 'active').length)} در حال انجام • ${faNum(state.projects.filter(isDelayed).length)} دارای تأخیر</p></div>
-        <button type="button" class="btn btn-primary" data-action="new-project">${icon('plus', 17)}<span>پروژه جدید</span></button>
+        <div><h2>${icon('hardHat', 18)} فعالیت‌ها</h2><p>${faNum(sm.total)} فعالیت • ${faNum(sm.active)} در حال انجام • ${faNum(sm.delayed)} دارای تأخیر • ${faNum(sm.remaining)} باقیمانده</p></div>
+        <button type="button" class="btn btn-primary" data-action="new-project">${icon('plus', 17)}<span>فعالیت جدید</span></button>
       </div>
-      <div class="card page-toolbar">
-        <div class="search-box"><span data-icon="search"></span><input id="project-search" class="input" type="search" placeholder="جستجو در عنوان، مدیر، شعبه…" value="${esc(f.q)}" data-input="1" data-pfilter="q" autocomplete="off" aria-label="جستجوی پروژه‌ها"></div>
-        <div class="select-wrap"><span data-icon="store"></span><select class="input" data-pfilter="franchise" aria-label="فیلتر بر اساس فرانشیز">${options(franchiseOpts, f.franchise)}</select></div>
-        <div class="select-wrap"><span data-icon="circle"></span><select class="input" data-pfilter="status" aria-label="فیلتر بر اساس وضعیت">${options(statusOpts, f.status)}</select></div>
-        ${hasFilter ? `<button type="button" class="btn btn-ghost btn-sm" data-action="clear-project-filters">${icon('x', 14)} پاک کردن فیلترها</button>` : ''}
-        ${activeFranchise ? `<span class="results-note" style="margin-inline-start:auto">${branchChip(activeFranchise)}</span>` : ''}
-      </div>
-      <div class="results-note">نمایش <b>${faNum(list.length)}</b> از <b>${faNum(state.projects.length)}</b> پروژه${hasFilter ? ' (فیلترشده)' : ''}</div>
+      ${projectToolbar()}
+      <div class="results-note">نمایش <b>${faNum(list.length)}</b> از <b>${faNum(state.projects.length)}</b> فعالیت${filtered ? ' (فیلترشده)' : ''}</div>
       ${list.length
         ? `<div class="project-grid">${list.map(projectCard).join('')}</div>`
         : (state.projects.length
-            ? `<div class="card">${emptyState('inbox', 'پروژه‌ای با این فیلترها پیدا نشد', 'عبارت جستجو یا فیلتر شعبه و وضعیت را تغییر دهید.', `<button type="button" class="btn btn-ghost btn-sm" data-action="clear-project-filters">${icon('refresh', 15)} پاک کردن فیلترها</button>`)}</div>`
-            : `<div class="card">${emptyState('folderPlus', 'هنوز پروژه‌ای تعریف نشده است', 'اولین پروژه را ایجاد کنید، به یک فرانشیز اختصاص دهید و بودجه و درصد پیشرفت آن را مشخص کنید.', `<button type="button" class="btn btn-primary btn-sm" data-action="new-project">${icon('plus', 15)} ایجاد پروژه</button>`)}</div>`)}`;
+            ? `<div class="card">${emptyState('inbox', 'فعالیتی با این فیلترها پیدا نشد', `عبارت جستجو یا فیلترهای ${gs}، رشته‌ی کاری، پیمانکار و وضعیت را تغییر دهید.`, `<button type="button" class="btn btn-ghost btn-sm" data-action="clear-project-filters">${icon('refresh', 15)} پاک کردن فیلترها</button>`)}</div>`
+            : `<div class="card">${emptyState('hardHat', 'هنوز فعالیتی تعریف نشده است', `اولین فعالیت احداث را ایجاد کنید، آن را به ${gIndef()} اختصاص دهید و تاریخ‌ها، پیمانکار و درصد پیشرفت آن را مشخص کنید.`, `<button type="button" class="btn btn-primary btn-sm" data-action="new-project">${icon('plus', 15)} ایجاد فعالیت</button>`)}</div>`)}`;
+  }
+
+  /* ========================================================================
+     ۹.۱) نمای گانت فعالیت‌ها
+     ======================================================================== */
+  function renderGantt() {
+    const gs = gSingular();
+    const all = state.projects;
+    const list = filteredProjects().slice().sort((a, b) => (a.plannedStart || '9999-12-31').localeCompare(b.plannedStart || '9999-12-31') || (a.plannedEnd || '').localeCompare(b.plannedEnd || ''));
+    const head = `<div class="section-head">
+      <div><h2>${icon('gantt', 18)} نمودار گانت فعالیت‌ها</h2><p>${faNum(list.length)} فعالیت${list.length !== all.length ? ` از ${faNum(all.length)}` : ''} • بازه زمانی برنامه‌ای در برابر اجرای واقعی</p></div>
+      <button type="button" class="btn btn-primary" data-action="new-project">${icon('plus', 17)}<span>فعالیت جدید</span></button>
+    </div>`;
+    if (!all.length) {
+      return `${head}<div class="card">${emptyState('gantt', 'هنوز فعالیتی برای نمایش در گانت نیست', `پس از ثبت فعالیت‌ها به‌همراه تاریخ شروع و پایان برنامه‌ای، میله‌های زمانی اینجا نمایش داده می‌شوند.`, `<button type="button" class="btn btn-primary btn-sm" data-action="new-project">${icon('plus', 15)} ایجاد فعالیت</button>`)}</div>`;
+    }
+
+    const toolbar = projectToolbar();
+    if (!list.length) {
+      return `${head}${toolbar}<div class="card">${emptyState('inbox', 'فعالیتی با این فیلترها پیدا نشد', `عبارت جستجو یا فیلترهای ${gs}، رشته‌ی کاری، پیمانکار و وضعیت را تغییر دهید.`, `<button type="button" class="btn btn-ghost btn-sm" data-action="clear-project-filters">${icon('refresh', 15)} پاک کردن فیلترها</button>`)}</div>`;
+    }
+
+    const DAY = 86400000;
+    const todayIso = todayISO();
+    const todayMs = parseISO(todayIso).getTime();
+    let minMs = Infinity;
+    let maxMs = -Infinity;
+    const addDate = (iso) => {
+      if (!validDateStr(iso)) return;
+      const t = parseISO(iso).getTime();
+      if (t < minMs) minMs = t;
+      if (t > maxMs) maxMs = t;
+    };
+    list.forEach((p) => { addDate(p.plannedStart); addDate(p.plannedEnd); addDate(p.actualStart); addDate(p.actualEnd); });
+    if (!Number.isFinite(minMs)) { minMs = todayMs - 15 * DAY; maxMs = todayMs + 15 * DAY; }
+    minMs = Math.min(minMs, todayMs) - 2 * DAY;
+    maxMs = Math.max(maxMs, todayMs) + 2 * DAY;
+    if (maxMs <= minMs) maxMs = minMs + 10 * DAY;
+    const range = { start: minMs, end: maxMs };
+    const span = range.end - range.start;
+    const pctOf = (t) => ((t - range.start) / span) * 100;
+    const todayX = clamp(pctOf(todayMs), 0, 100);
+    const todayLabelX = clamp(todayX, 6, 94);
+
+    const barGeo = (sIso, eIso) => {
+      const s = parseISO(sIso).getTime();
+      const e = Math.max(parseISO(eIso).getTime(), s + DAY);
+      const left = clamp(pctOf(s), 0, 100);
+      const right = clamp(pctOf(e), 0, 100);
+      return { left, width: Math.max(right - left, 0.7) };
+    };
+
+    // سرستون ماه‌های شمسی
+    const sd = new Date(range.start);
+    const startJ = toJalaali(sd.getFullYear(), sd.getMonth() + 1, sd.getDate());
+    let jy = startJ.jy;
+    let jm = startJ.jm;
+    const segments = [];
+    for (let i = 0; i < 120; i++) {
+      const g1 = jalaaliToGregorian(jy, jm, 1);
+      const ms1 = new Date(g1.gy, g1.gm - 1, g1.gd).getTime();
+      let njm = jm + 1;
+      let njy = jy;
+      if (njm > 12) { njm = 1; njy += 1; }
+      const g2 = jalaaliToGregorian(njy, njm, 1);
+      const ms2 = new Date(g2.gy, g2.gm - 1, g2.gd).getTime();
+      const s = Math.max(ms1, range.start);
+      const e = Math.min(ms2, range.end);
+      if (e > s) {
+        segments.push({ label: `${J_MONTHS[jm - 1]} ${faNum(jy)}`, left: pctOf(s), width: pctOf(e) - pctOf(s) });
+      }
+      if (ms2 >= range.end) break;
+      jy = njy;
+      jm = njm;
+    }
+    const monthsHtml = segments.map((s) => `<span class="gantt-month" style="left:${s.left.toFixed(2)}%;width:${s.width.toFixed(2)}%">${esc(s.label)}</span>`).join('');
+
+    const rows = list.map((p) => {
+      const f = getFranchise(p.franchiseId);
+      const d = DISCIPLINE_MAP[p.discipline] || DISCIPLINES[0];
+      const st = PROJECT_STATUS_MAP[p.status] || PROJECT_STATUS_MAP.notstarted;
+      const delayed = isDelayed(p);
+      const hasPlanned = validDateStr(p.plannedStart) && validDateStr(p.plannedEnd);
+      const plannedEndIso = validDateStr(p.plannedEnd) ? p.plannedEnd : (validDateStr(p.plannedStart) ? p.plannedStart : '');
+      const actualStart = validDateStr(p.actualStart) ? p.actualStart : '';
+      let actualEnd = validDateStr(p.actualEnd) ? p.actualEnd : '';
+      if (actualStart && !actualEnd) actualEnd = todayIso;
+      if (actualStart && actualEnd < actualStart) actualEnd = actualStart;
+      const pg = hasPlanned ? barGeo(p.plannedStart, plannedEndIso) : null;
+      const ag = actualStart ? barGeo(actualStart, actualEnd) : null;
+      const fColor = f ? f.color : '#0d9488';
+
+      return `<div class="gantt-row ${delayed ? 'is-delayed' : ''}">
+        <button type="button" class="gantt-info" data-action="edit-project" data-id="${p.id}" title="ویرایش ${esc(p.title)}">
+          <span class="gi-title"><span class="dot" style="background:${esc(d.color)}"></span>${esc(p.title)}</span>
+          <span class="gi-sub">${esc(f ? f.name : 'بدون ' + gs)} • ${esc(d.label)}${p.contractor ? ` • ${esc(p.contractor)}` : ''}</span>
+          <span class="gi-tags">
+            <span class="badge no-dot b-${st.badge}">${st.label}</span>
+            ${delayed ? '<span class="badge no-dot b-rose">دارای تأخیر</span>' : ''}
+            <span class="chip">واقعی ${faNum(p.actualProgress)}٪ / برنامه‌ای ${faNum(p.plannedProgress)}٪</span>
+          </span>
+        </button>
+        <div class="gantt-track">
+          <span class="gantt-today" style="left:${todayX.toFixed(2)}%"></span>
+          ${pg ? `<span class="gantt-bar bar-planned" style="left:${pg.left.toFixed(2)}%;width:${pg.width.toFixed(2)}%" title="برنامه‌ای: ${formatJalali(p.plannedStart)} تا ${formatJalali(plannedEndIso)} • ${faNum(p.plannedProgress)}٪"><i>برنامه‌ای ${faNum(p.plannedProgress)}٪</i></span>` : ''}
+          ${ag
+            ? `<span class="gantt-bar bar-actual ${delayed ? 'is-delayed' : ''}" style="left:${ag.left.toFixed(2)}%;width:${ag.width.toFixed(2)}%;--pc:${esc(fColor)}" title="واقعی: ${formatJalali(actualStart)} تا ${p.actualEnd ? formatJalali(actualEnd) : 'امروز'} • ${faNum(p.actualProgress)}٪"><i>${faNum(p.actualProgress)}٪</i></span>`
+            : (pg ? `<span class="gantt-nostart" style="left:${pg.left.toFixed(2)}%" title="هنوز شروع نشده">شروع نشده</span>` : '')}
+        </div>
+      </div>`;
+    }).join('');
+
+    const card = `<section class="card card-pad gantt-card">
+      <div class="gantt-scroll">
+        <div class="gantt-inner">
+          <div class="gantt-head">
+            <div class="gantt-corner">${icon('gantt', 15)} فعالیت / زمان</div>
+            <div class="gantt-months">
+              ${monthsHtml}
+              <span class="gantt-head-today" style="left:${todayLabelX.toFixed(2)}%">امروز</span>
+            </div>
+          </div>
+          <div class="gantt-body">${rows}</div>
+        </div>
+      </div>
+      <div class="gantt-legend">
+        <span><i class="gl planned"></i> بازه برنامه‌ای</span>
+        <span><i class="gl actual"></i> بازه واقعی</span>
+        <span><i class="gl delayed"></i> فعالیت دارای تأخیر</span>
+        <span><i class="gl today-line"></i> امروز (${formatJalali(todayIso)})</span>
+        <span class="muted">بازه نمایش: ${formatJalali(isoOf(new Date(range.start)))} تا ${formatJalali(isoOf(new Date(range.end)))}</span>
+      </div>
+    </section>`;
+
+    return `${head}${toolbar}${card}`;
   }
 
   /* ========================================================================
@@ -1089,7 +1610,7 @@
             <span class="badge no-dot b-${ts.badge}">${ts.label}</span>
           </div>
           <div class="tc-meta">
-            ${p ? `<span class="proj-chip"><i class="dot" style="background:${esc(f ? f.color : '#94a3b8')}"></i><span>${esc(p.title)}</span></span>` : ''}
+            ${p ? `<span class="proj-chip"><i class="dot" style="background:${esc(p ? (DISCIPLINE_MAP[p.discipline] || DISCIPLINES[0]).color : '#94a3b8')}"></i><span>${esc(p.title)}</span></span>` : ''}
             ${f ? branchChip(f) : ''}
             ${t.assignee ? `<span class="assignee-cell">${avatar(t.assignee, 'sm')}${esc(t.assignee)}</span>` : '<span>بدون مسئول</span>'}
             ${t.dueDate ? `<span class="due-pill ${overdue ? 'is-overdue' : ''}">${icon('clock', 12)}${formatJalali(t.dueDate, { short: true })}${overdue ? ` • ${faNum(diffDays(t.dueDate, todayISO()))} روز تأخیر` : ''}</span>` : ''}
@@ -1113,9 +1634,11 @@
   function renderTasks() {
     const f = ui.taskFilters;
     const list = filteredTasks();
+    const gs = gSingular();
+    const gp = gPlural();
     const hasFilter = !!(f.q.trim() || f.franchise !== 'all' || f.project !== 'all' || f.status !== 'all');
-    const franchiseOpts = [{ value: 'all', label: 'همه فرانشیزها' }, ...state.franchises.map((x) => ({ value: x.id, label: x.name }))];
-    const projectOpts = [{ value: 'all', label: 'همه پروژه‌ها' }, ...state.projects.filter((p) => f.franchise === 'all' || p.franchiseId === f.franchise).map((p) => ({ value: p.id, label: p.title }))];
+    const franchiseOpts = [{ value: 'all', label: `همه ${gp}` }, ...state.franchises.map((x) => ({ value: x.id, label: x.name }))];
+    const projectOpts = [{ value: 'all', label: 'همه فعالیت‌ها' }, ...state.projects.filter((p) => f.franchise === 'all' || p.franchiseId === f.franchise).map((p) => ({ value: p.id, label: p.title }))];
     const statusOpts = [{ value: 'all', label: 'همه وضعیت‌ها' }, ...TASK_STATUSES.map((s) => ({ value: s.id, label: s.label }))];
     const options = (items, selected) => items.map((o) => `<option value="${esc(o.value)}" ${o.value === selected ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
     const totalItems = state.tasks.reduce((acc, t) => acc + t.checklist.length, 0);
@@ -1127,8 +1650,8 @@
       </div>
       <div class="card page-toolbar">
         <div class="search-box"><span data-icon="search"></span><input id="task-search" class="input" type="search" placeholder="جستجو در وظیفه، چک‌لیست، مسئول…" value="${esc(f.q)}" data-input="1" data-tfilter="q" autocomplete="off" aria-label="جستجوی وظایف"></div>
-        <div class="select-wrap"><span data-icon="store"></span><select class="input" data-tfilter="franchise" aria-label="فیلتر بر اساس فرانشیز">${options(franchiseOpts, f.franchise)}</select></div>
-        <div class="select-wrap"><span data-icon="folder"></span><select class="input" data-tfilter="project" aria-label="فیلتر بر اساس پروژه">${options(projectOpts, f.project)}</select></div>
+        <div class="select-wrap"><span data-icon="building"></span><select class="input" data-tfilter="franchise" aria-label="فیلتر بر اساس ${esc(gs)}">${options(franchiseOpts, f.franchise)}</select></div>
+        <div class="select-wrap"><span data-icon="hardHat"></span><select class="input" data-tfilter="project" aria-label="فیلتر بر اساس فعالیت">${options(projectOpts, f.project)}</select></div>
         <div class="select-wrap"><span data-icon="circle"></span><select class="input" data-tfilter="status" aria-label="فیلتر بر اساس وضعیت">${options(statusOpts, f.status)}</select></div>
         ${hasFilter ? `<button type="button" class="btn btn-ghost btn-sm" data-action="clear-task-filters">${icon('x', 14)} پاک کردن فیلترها</button>` : ''}
       </div>
@@ -1136,16 +1659,18 @@
       ${list.length
         ? `<div class="task-cards">${list.map(taskCard).join('')}</div>`
         : (state.tasks.length
-            ? `<div class="card">${emptyState('inbox', 'وظیفه‌ای با این فیلترها پیدا نشد', 'عبارت جستجو یا فیلتر شعبه، پروژه و وضعیت را تغییر دهید.', `<button type="button" class="btn btn-ghost btn-sm" data-action="clear-task-filters">${icon('refresh', 15)} پاک کردن فیلترها</button>`)}</div>`
-            : `<div class="card">${emptyState('tasks', 'هنوز وظیفه‌ای ثبت نشده است', 'برای هر پروژه وظیفه تعریف کنید و مراحل انجام آن را به‌صورت چک‌لیست بنویسید.', `<button type="button" class="btn btn-primary btn-sm" data-action="new-task">${icon('plus', 15)} ایجاد وظیفه</button>`)}</div>`)}`;
+            ? `<div class="card">${emptyState('inbox', 'وظیفه‌ای با این فیلترها پیدا نشد', `عبارت جستجو یا فیلتر ${gs}، فعالیت و وضعیت را تغییر دهید.`, `<button type="button" class="btn btn-ghost btn-sm" data-action="clear-task-filters">${icon('refresh', 15)} پاک کردن فیلترها</button>`)}</div>`
+            : `<div class="card">${emptyState('tasks', 'هنوز وظیفه‌ای ثبت نشده است', 'برای هر فعالیت وظیفه تعریف کنید و مراحل انجام آن را به‌صورت چک‌لیست بنویسید.', `<button type="button" class="btn btn-primary btn-sm" data-action="new-task">${icon('plus', 15)} ایجاد وظیفه</button>`)}</div>`)}`;
   }
-
 
   /* ========================================================================
      ۱۱) تنظیمات و داده‌ها
      ======================================================================== */
   function renderSettings() {
     const theme = currentTheme();
+    const gs = gSingular();
+    const gp = gPlural();
+    const gl = groupLabel();
     let dataSize = '۰';
     try { dataSize = faDec(new Blob([JSON.stringify(state)]).size / 1024, 1); } catch (e) { /* ignore */ }
     const online = navigator.onLine !== false;
@@ -1161,11 +1686,50 @@
       ? 'برنامه را مثل یک اپلیکیشن مستقل روی دستگاه نصب کنید.'
       : 'برای نصب، از منوی مرورگر گزینه «Install app» یا «افزودن به صفحه اصلی» را انتخاب کنید. در حالت آفلاین می‌توانید فایل index.html را نیز مستقیم باز کنید.';
     const totalChecklist = state.tasks.reduce((acc, t) => acc + t.checklist.length, 0);
+    const activePreset = GROUP_LABEL_PRESETS.find((p) => p.singular === gl.singular && p.plural === gl.plural) || null;
+
+    const presetsHtml = GROUP_LABEL_PRESETS.map((p) => {
+      const active = activePreset && activePreset.singular === p.singular && activePreset.plural === p.plural;
+      return `<button type="button" class="preset-btn ${active ? 'active' : ''}" data-action="set-group-preset" data-singular="${esc(p.singular)}" data-plural="${esc(p.plural)}" aria-pressed="${active ? 'true' : 'false'}">
+        <b>${esc(p.singular)}</b><small>${esc(p.plural)}</small>
+      </button>`;
+    }).join('');
+
+    const csvCols = [
+      'عنوان فعالیت *', gs, 'رشته کاری', 'پیمانکار', 'مسئول',
+      'تاریخ شروع برنامه‌ای', 'تاریخ پایان برنامه‌ای', 'تاریخ شروع واقعی', 'تاریخ پایان واقعی',
+      'پیشرفت برنامه‌ای', 'پیشرفت واقعی', 'وضعیت', 'توضیحات',
+    ].map((c) => `<span class="chip">${esc(c)}</span>`).join('');
 
     return `<div class="section-head">
-        <div><h2>${icon('settings', 18)} تنظیمات و داده‌ها</h2><p>ظاهر، پشتیبان‌گیری JSON، نصب آفلاین و اطلاعات برنامه</p></div>
+        <div><h2>${icon('settings', 18)} تنظیمات و داده‌ها</h2><p>نام گروه‌بندی، ظاهر، پشتیبان‌گیری JSON، واردسازی CSV و نصب آفلاین</p></div>
       </div>
       <div class="settings-grid">
+      <section class="card card-pad settings-card settings-wide" id="group-label-card">
+        <h3>${icon('tag', 18)} نام گروه‌بندی</h3>
+        <p>فعالیت‌ها در این داشبورد بر اساس «${esc(gs)}» گروه‌بندی می‌شوند. یکی از گزینه‌های آماده را انتخاب کنید یا نام دلخواه خود را وارد نمایید؛ این نام در همه‌ی فرم‌ها، فیلترها، نمودارها، کارت‌ها و عنوان‌ها نمایش داده می‌شود.</p>
+        <div class="preset-row" role="group" aria-label="انتخاب نام گروه‌بندی">
+          ${presetsHtml}
+        </div>
+        <form id="group-label-form" class="gl-form" novalidate>
+          <div class="gl-fields">
+            <div class="field">
+              <label for="gl-singular">نام مفرد <span class="req">*</span></label>
+              <input class="input" id="gl-singular" name="singular" type="text" maxlength="30" value="${esc(gl.singular)}" placeholder="مثلاً واحد" autocomplete="off">
+              <span class="field-error" id="gl-singular-err"></span>
+            </div>
+            <div class="field">
+              <label for="gl-plural">نام جمع</label>
+              <input class="input" id="gl-plural" name="plural" type="text" maxlength="30" value="${esc(gl.plural)}" placeholder="مثلاً واحدها" autocomplete="off">
+              <span class="field-error" id="gl-plural-err"></span>
+            </div>
+            <button type="submit" class="btn btn-primary gl-save">${icon('check', 16)} ذخیره نام</button>
+          </div>
+          <p class="gl-preview" id="gl-preview">پیش‌نمایش: «${esc(gs)} جدید» • «${esc(gp)}» • «افزودن ${esc(gs)}» • «مقایسه ${esc(gp)}»</p>
+          <p class="gl-note">${icon('info', 15)} اگر «نام جمع» را خالی بگذارید، به‌صورت خودکار از روی نام مفرد ساخته می‌شود (مثلاً واحد ← واحدها).</p>
+        </form>
+      </section>
+
       <section class="card card-pad settings-card">
         <h3>${icon('palette', 18)} ظاهر داشبورد</h3>
         <p>تم مورد علاقه خود را انتخاب کنید. انتخاب شما روی همین دستگاه ذخیره می‌شود و در بازدیدهای بعدی حفظ می‌شود.</p>
@@ -1184,26 +1748,6 @@
       </section>
 
       <section class="card card-pad settings-card">
-        <h3>${icon('database', 18)} داده‌ها و پشتیبان‌گیری</h3>
-        <p>تمام فرانشیزها، پروژه‌ها و چک‌لیست‌ها به‌صورت محلی در مرورگر شما (localStorage) نگهداری می‌شوند و هیچ داده‌ای به سرور ارسال نمی‌شود. برای انتقال یا نگهداری نسخه پشتیبان، از خروجی JSON استفاده کنید.</p>
-        <div class="data-stats">
-          <div class="data-stat"><b>${faNum(state.franchises.length)}</b><span>فرانشیز</span></div>
-          <div class="data-stat"><b>${faNum(state.projects.length)}</b><span>پروژه</span></div>
-          <div class="data-stat"><b>${faNum(state.tasks.length)}</b><span>وظیفه</span></div>
-          <div class="data-stat"><b>${faNum(totalChecklist)}</b><span>مورد چک‌لیست</span></div>
-          <div class="data-stat"><b>${dataSize}</b><span>کیلوبایت داده</span></div>
-          <div class="data-stat"><b>${faNum(allPeople().length)}</b><span>نفر تیم</span></div>
-        </div>
-        <div class="settings-actions">
-          <button type="button" class="btn btn-ghost btn-sm" data-action="export-data">${icon('download', 16)} خروجی پشتیبان (JSON)</button>
-          <label class="btn btn-ghost btn-sm file-btn">${icon('upload', 16)} بازیابی از فایل<input type="file" id="import-file" accept="application/json,.json" aria-label="انتخاب فایل پشتیبان JSON"></label>
-          <button type="button" class="btn btn-soft btn-sm" data-action="reset-data">${icon('refresh', 16)} بازنشانی داده‌های نمونه</button>
-          <button type="button" class="btn btn-danger-soft btn-sm" data-action="clear-data">${icon('trash', 16)} حذف همه داده‌ها</button>
-        </div>
-        <p class="muted" style="font-size:11.5px">آخرین ذخیره‌سازی: ${lastSavedText}${storageOk ? '' : ' • ذخیره‌سازی محلی در دسترس نیست'}</p>
-      </section>
-
-      <section class="card card-pad settings-card">
         <h3>${icon('smartphone', 18)} نصب و کار آفلاین</h3>
         <p>این برنامه یک وب‌اپ پیشرونده (PWA) است؛ پس از اولین بارگذاری، تمام فایل‌ها (از جمله فونت وزیرمتن) در حافظه نهان مرورگر ذخیره می‌شوند و بدون اینترنت هم اجرا می‌شود.</p>
         <ul class="about-list">
@@ -1217,22 +1761,50 @@
         <p class="muted" style="font-size:11.5px" id="install-hint">${esc(installHint)}</p>
       </section>
 
-      <section class="card card-pad settings-card">
+      <section class="card card-pad settings-card settings-wide" id="data-card">
+        <h3>${icon('database', 18)} داده‌ها و پشتیبان‌گیری</h3>
+        <p>تمام ${esc(gp)}، فعالیت‌ها، وظایف و چک‌لیست‌ها به‌صورت محلی در مرورگر شما (localStorage) نگهداری می‌شوند و هیچ داده‌ای به سرور ارسال نمی‌شود. برای انتقال یا نگهداری نسخه پشتیبان از خروجی JSON و برای ورود انبوه فعالیت‌ها از فایل CSV یا Excel استفاده کنید.</p>
+        <div class="data-stats">
+          <div class="data-stat"><b>${faNum(state.franchises.length)}</b><span>${esc(gs)}</span></div>
+          <div class="data-stat"><b>${faNum(state.projects.length)}</b><span>فعالیت</span></div>
+          <div class="data-stat"><b>${faNum(state.tasks.length)}</b><span>وظیفه</span></div>
+          <div class="data-stat"><b>${faNum(totalChecklist)}</b><span>مورد چک‌لیست</span></div>
+          <div class="data-stat"><b>${dataSize}</b><span>کیلوبایت داده</span></div>
+          <div class="data-stat"><b>${faNum(allPeople().length)}</b><span>نفر تیم</span></div>
+        </div>
+        <div class="settings-actions">
+          <button type="button" class="btn btn-ghost btn-sm" data-action="export-data">${icon('download', 16)} خروجی پشتیبان (JSON)</button>
+          <label class="btn btn-ghost btn-sm file-btn">${icon('upload', 16)} بازیابی JSON<input type="file" id="import-file" accept=".json,application/json" aria-label="انتخاب فایل پشتیبان JSON"></label>
+          <label class="btn btn-primary btn-sm file-btn">${icon('fileSpreadsheet', 16)} واردسازی CSV / Excel<input type="file" id="csv-file" accept=".csv,text/csv,.txt,text/plain" aria-label="انتخاب فایل CSV برای واردسازی فعالیت‌ها"></label>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="export-csv-template">${icon('download', 16)} دانلود قالب CSV</button>
+          <button type="button" class="btn btn-soft btn-sm" data-action="reset-data">${icon('refresh', 16)} بازنشانی داده‌های نمونه</button>
+          <button type="button" class="btn btn-danger-soft btn-sm" data-action="clear-data">${icon('trash', 16)} حذف همه داده‌ها</button>
+        </div>
+        <div class="csv-hint">
+          <strong>${icon('fileSpreadsheet', 16)} راهنمای واردسازی CSV (ذخیره‌شده از Excel)</strong>
+          <p>سطر اول باید عنوان ستون‌ها باشد. جداکننده‌ی کاما (,) یا نقطه‌ویرگول (;) پشتیبانی می‌شود. تاریخ‌ها می‌توانند میلادی (2026-03-21) یا شمسی (1405/01/01) باشند و وضعیت‌ها یکی از «شروع‌نشده»، «در حال انجام»، «تکمیل» یا «متوقف» ثبت شوند.</p>
+          <div class="csv-cols">${csvCols}</div>
+          <p class="muted">ردیف‌های بدون «عنوان فعالیت» نادیده گرفته می‌شوند؛ ${esc(gp)} جدید به‌صورت خودکار ساخته می‌شوند و فعالیت‌های معتبر به داده‌های فعلی اضافه می‌گردند.</p>
+        </div>
+        <p class="muted" style="font-size:11.5px">آخرین ذخیره‌سازی: ${lastSavedText}${storageOk ? '' : ' • ذخیره‌سازی محلی در دسترس نیست'}</p>
+      </section>
+
+      <section class="card card-pad settings-card settings-wide">
         <h3>${icon('info', 18)} درباره پروژه‌یار</h3>
-        <p>داشبورد مدیریت پروژه و فرانشیز، تک‌صفحه‌ای، فارسی و راست‌به‌چپ که بدون هیچ سرور یا کتابخانه خارجی کار می‌کند؛ مناسب استفاده تیمی روی GitHub Pages یا حتی به‌صورت کاملاً آفلاین.</p>
-        <ul class="about-list">
+        <p>داشبورد مدیریت پروژه‌ی احداث، تک‌صفحه‌ای، فارسی و راست‌به‌چپ که بدون هیچ سرور یا کتابخانه خارجی کار می‌کند؛ مناسب استفاده تیمی روی GitHub Pages یا حتی به‌صورت کاملاً آفلاین.</p>
+        <ul class="about-list two-col">
           <li><span>نسخه برنامه</span><b>${faDigits(APP_VERSION)}</b></li>
           <li><span>مدیر محصول</span><b>حسین محمدنژاد — مدیر واحد</b></li>
           <li><span>اعضای تیم</span><b>${faNum(allPeople().length)} نفر</b></li>
           <li><span>فناوری‌ها</span><b>HTML • CSS • JavaScript خالص</b></li>
           <li><span>فونت</span><b>وزیرمتن (محلی، بدون CDN)</b></li>
           <li><span>وضعیت سرویس‌ور</span><b>${swActive ? 'فعال' : 'غیرفعال'}</b></li>
+          <li><span>محاسبه انحراف</span><b>خودکار: پیشرفت واقعی منهای برنامه‌ای</b></li>
           <li><span>مجوز</span><b>MIT</b></li>
         </ul>
       </section>
       </div>`;
   }
-
 
   /* ========================================================================
      ۱۲) مودال‌ها
@@ -1267,6 +1839,7 @@
     lastFocused = null;
   }
 
+  let pendingConfirm = null;
   function openConfirm({ title, text, confirmLabel = 'تأیید', cancelLabel = 'انصراف', iconName = 'alert', onConfirm }) {
     openModal(`<div class="confirm-body">
         <span class="confirm-icon">${icon(iconName, 26)}</span>
@@ -1282,7 +1855,6 @@
       } });
     pendingConfirm = onConfirm;
   }
-  let pendingConfirm = null;
 
   function modalHead(title, sub) {
     return `<div class="modal-head">
@@ -1309,28 +1881,29 @@
     dl.innerHTML = names.map((n) => `<option value="${esc(n)}"></option>`).join('');
   }
 
-  /* ---------------------------------------------------------------- فرانشیز */
+  /* ---------------------------------------------------------------- گروه‌بندی */
   function openFranchiseModal(id) {
+    const gs = gSingular();
     const editing = id ? getFranchise(id) : null;
     const f = editing || {
       name: '', code: '', city: '', manager: '', phone: '', openedAt: todayISO(),
       color: PALETTE[state.franchises.length % PALETTE.length], description: '',
     };
-    openModal(`${modalHead(editing ? 'ویرایش فرانشیز' : 'افزودن فرانشیز جدید', editing ? 'اطلاعات این شعبه را به‌روزرسانی کنید.' : 'شعبه یا فرانشیز جدید را تعریف کنید و سپس پروژه‌ها را به آن اختصاص دهید.')}
+    openModal(`${modalHead(editing ? `ویرایش ${gs}` : `افزودن ${gs} جدید`, editing ? `اطلاعات این ${gs} را به‌روزرسانی کنید.` : `${gs} جدید را تعریف کنید و سپس فعالیت‌ها را به آن اختصاص دهید.`)}
       <form id="franchise-form" novalidate>
         <div class="modal-body">
           <div class="form-grid">
             <div class="field">
-              <label for="ff-name">نام فرانشیز <span class="req">*</span></label>
-              <input class="input" id="ff-name" name="name" type="text" maxlength="120" value="${esc(f.name)}" placeholder="مثلاً فرانشیز تبریز" required>
+              <label for="ff-name">نام ${esc(gs)} <span class="req">*</span></label>
+              <input class="input" id="ff-name" name="name" type="text" maxlength="120" value="${esc(f.name)}" placeholder="مثلاً ${esc(gs)} مسکونی A" required>
               <span class="field-error" id="ff-name-err"></span>
             </div>
             <div class="field">
-              <label for="ff-city">شهر</label>
-              <input class="input" id="ff-city" name="city" type="text" maxlength="60" value="${esc(f.city)}" placeholder="مثلاً تبریز">
+              <label for="ff-city">موقعیت / شهر</label>
+              <input class="input" id="ff-city" name="city" type="text" maxlength="60" value="${esc(f.city)}" placeholder="مثلاً تهران">
             </div>
             <div class="field">
-              <label for="ff-manager">مدیر شعبه</label>
+              <label for="ff-manager">مسئول ${esc(gs)}</label>
               <input class="input" id="ff-manager" name="manager" type="text" maxlength="100" value="${esc(f.manager)}" placeholder="نام و نام خانوادگی" list="people-list" autocomplete="off">
             </div>
             <div class="field">
@@ -1338,33 +1911,35 @@
               <input class="input" id="ff-phone" name="phone" type="text" maxlength="40" value="${esc(f.phone)}" placeholder="۰۲۱-۱۲۳۴۵۶۷۸">
             </div>
             <div class="field">
-              <label for="ff-code">کد شعبه</label>
-              <input class="input" id="ff-code" name="code" type="text" maxlength="30" value="${esc(f.code)}" placeholder="مثلاً TBZ-05">
+              <label for="ff-code">کد ${esc(gs)}</label>
+              <input class="input" id="ff-code" name="code" type="text" maxlength="30" value="${esc(f.code)}" placeholder="مثلاً BLK-A">
             </div>
             <div class="field">
-              <label for="ff-opened">تاریخ افتتاح</label>
+              <label for="ff-opened">تاریخ شروع به کار</label>
               <input class="input" id="ff-opened" name="openedAt" type="date" value="${esc(f.openedAt)}" data-jalali-for="ff-opened-hint">
               <span class="jalali-hint" id="ff-opened-hint"></span>
             </div>
             <div class="field full">
-              <span class="label">رنگ شاخص شعبه</span>
-              <div class="swatches" role="radiogroup" aria-label="رنگ شاخص شعبه">
+              <span class="label">رنگ شاخص ${esc(gs)}</span>
+              <div class="swatches" role="radiogroup" aria-label="رنگ شاخص ${esc(gs)}">
                 ${PALETTE.map((c) => `<input class="swatch-input" type="radio" name="color" id="ff-color-${c.slice(1)}" value="${c}" ${c === f.color ? 'checked' : ''}><label class="swatch" for="ff-color-${c.slice(1)}" style="--sw:${c}" title="${c}"><span class="sr-only">${c}</span></label>`).join('')}
               </div>
             </div>
             <div class="field full">
               <label for="ff-desc">توضیحات</label>
-              <textarea class="input" id="ff-desc" name="description" rows="2" maxlength="1000" placeholder="حوزه فعالیت یا توضیح کوتاه درباره این شعبه…">${esc(f.description)}</textarea>
+              <textarea class="input" id="ff-desc" name="description" rows="2" maxlength="1000" placeholder="موقعیت، دامنه کار یا توضیح کوتاه درباره این ${esc(gs)}…">${esc(f.description)}</textarea>
             </div>
           </div>
         </div>
         <div class="modal-foot">
           <button type="button" class="btn btn-ghost push" data-action="close-modal">انصراف</button>
-          <button type="submit" class="btn btn-primary">${icon('check', 16)} ${editing ? 'ذخیره تغییرات' : 'ایجاد فرانشیز'}</button>
+          <button type="submit" class="btn btn-primary">${icon('check', 16)} ${editing ? 'ذخیره تغییرات' : `ایجاد ${esc(gs)}`}</button>
         </div>
       </form>`, {
-      label: editing ? 'ویرایش فرانشیز' : 'فرانشیز جدید',
+      label: editing ? `ویرایش ${gs}` : `${gs} جدید`,
       onMount: (root) => {
+        const form = root.querySelector('#franchise-form');
+        if (form) form.dataset.id = editing ? editing.id : '';
         refreshDatalist('people-list', allPeople());
         updateJalaliHint(root.querySelector('#ff-opened'));
       },
@@ -1372,17 +1947,18 @@
   }
 
   function submitFranchiseForm(form) {
+    const gs = gSingular();
     const fd = new FormData(form);
     const name = String(fd.get('name') || '').trim();
     const nameInput = form.querySelector('#ff-name');
     markInvalid(nameInput, !name);
-    fieldError('ff-name-err', name ? '' : 'نام فرانشیز را وارد کنید.');
+    fieldError('ff-name-err', name ? '' : `نام ${gs} را وارد کنید.`);
     if (!name) { nameInput.focus(); return; }
     const editId = form.dataset.id || '';
     const colorInput = form.querySelector('input[name="color"]:checked');
     const data = {
       name: name.slice(0, 120),
-      code: String(fd.get('code') || '').trim().slice(0, 30) || ('BR-' + pad2(state.franchises.length + 1)),
+      code: String(fd.get('code') || '').trim().slice(0, 30) || ('G-' + pad2(state.franchises.length + 1)),
       city: String(fd.get('city') || '').trim().slice(0, 60),
       manager: String(fd.get('manager') || '').trim().slice(0, 100),
       phone: String(fd.get('phone') || '').trim().slice(0, 40),
@@ -1394,139 +1970,201 @@
       const target = getFranchise(editId);
       if (!target) { closeModal(); return; }
       Object.assign(target, data);
-      toast(`فرانشیز «${target.name}» به‌روزرسانی شد.`, 'success');
+      toast(`${gs} «${target.name}» به‌روزرسانی شد.`, 'success');
     } else {
       state.franchises.push({ id: uid('f'), ...data, createdAt: new Date().toISOString() });
-      toast(`فرانشیز «${data.name}» ایجاد شد.`, 'success');
+      toast(`${gs} «${data.name}» ایجاد شد.`, 'success');
     }
     save();
     closeModal();
     render();
   }
 
-  /* ---------------------------------------------------------------- پروژه */
+  /* ---------------------------------------------------------------- فعالیت */
   function openProjectModal(id, presetFranchiseId) {
+    const gs = gSingular();
     if (!state.franchises.length) {
-      toast('ابتدا یک فرانشیز یا شعبه تعریف کنید.', 'info');
+      toast(`ابتدا یک ${gs} تعریف کنید.`, 'info');
       openFranchiseModal();
       return;
     }
     const editing = id ? getProject(id) : null;
     const p = editing || {
-      title: '', franchiseId: (presetFranchiseId && getFranchise(presetFranchiseId)) ? presetFranchiseId : (ui.projectFilters.franchise !== 'all' && getFranchise(ui.projectFilters.franchise) ? ui.projectFilters.franchise : state.franchises[0].id),
-      manager: '', startDate: todayISO(), endDate: addDays(30), budget: 0, progress: 0, status: 'pending', description: '',
+      title: '',
+      franchiseId: (presetFranchiseId && getFranchise(presetFranchiseId)) ? presetFranchiseId : (ui.projectFilters.franchise !== 'all' && getFranchise(ui.projectFilters.franchise) ? ui.projectFilters.franchise : state.franchises[0].id),
+      discipline: 'civil', contractor: '', manager: '',
+      plannedStart: todayISO(), plannedEnd: addDays(30),
+      actualStart: '', actualEnd: '',
+      plannedProgress: 0, actualProgress: 0, status: 'notstarted', description: '',
     };
-    const budgetM = p.budget ? Math.round(p.budget / 1e6) : '';
-    openModal(`${modalHead(editing ? 'ویرایش پروژه' : 'تعریف پروژه جدید', editing ? 'مشخصات، بودجه و درصد پیشرفت پروژه را به‌روزرسانی کنید.' : 'پروژه را به یک فرانشیز اختصاص دهید و بازه زمانی، بودجه و وضعیت آن را مشخص کنید.')}
+    openModal(`${modalHead(editing ? 'ویرایش فعالیت' : 'تعریف فعالیت جدید', editing ? 'مشخصات، تاریخ‌ها و درصد پیشرفت برنامه‌ای و واقعی فعالیت را به‌روزرسانی کنید.' : `${gs}، رشته‌ی کاری، پیمانکار، تاریخ‌ها و درصد پیشرفت فعالیت احداث را مشخص کنید.`)}
       <form id="project-form" novalidate>
         <div class="modal-body">
           <div class="form-grid">
             <div class="field full">
-              <label for="pf-title">عنوان پروژه <span class="req">*</span></label>
-              <input class="input" id="pf-title" name="title" type="text" maxlength="160" value="${esc(p.title)}" placeholder="مثلاً راه‌اندازی فروشگاه آنلاین" required>
+              <label for="pf-title">عنوان فعالیت <span class="req">*</span></label>
+              <input class="input" id="pf-title" name="title" type="text" maxlength="160" value="${esc(p.title)}" placeholder="مثلاً فونداسیون و اسکلت بتنی برج A" required>
               <span class="field-error" id="pf-title-err"></span>
             </div>
             <div class="field">
-              <label for="pf-franchise">فرانشیز / شعبه <span class="req">*</span></label>
+              <label for="pf-franchise">${esc(gs)} <span class="req">*</span></label>
               <select class="input" id="pf-franchise" name="franchiseId" required>
                 ${state.franchises.map((f) => `<option value="${esc(f.id)}" ${f.id === p.franchiseId ? 'selected' : ''}>${esc(f.name)}${f.city ? ` — ${esc(f.city)}` : ''}</option>`).join('')}
               </select>
             </div>
             <div class="field">
-              <label for="pf-manager">مسئول پروژه</label>
-              <input class="input" id="pf-manager" name="manager" type="text" maxlength="100" value="${esc(p.manager)}" placeholder="نام مسئول پروژه" list="people-list" autocomplete="off">
+              <label for="pf-discipline">رشته‌ی کاری <span class="req">*</span></label>
+              <select class="input" id="pf-discipline" name="discipline" required>
+                ${DISCIPLINES.map((d) => `<option value="${d.id}" ${d.id === p.discipline ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}
+              </select>
             </div>
             <div class="field">
-              <label for="pf-start">تاریخ شروع</label>
-              <input class="input" id="pf-start" name="startDate" type="date" value="${esc(p.startDate)}" data-jalali-for="pf-start-hint">
-              <span class="jalali-hint" id="pf-start-hint"></span>
+              <label for="pf-contractor">پیمانکار</label>
+              <input class="input" id="pf-contractor" name="contractor" type="text" maxlength="120" value="${esc(p.contractor)}" placeholder="نام شرکت یا پیمانکار مجری" list="contractors-list" autocomplete="off">
             </div>
             <div class="field">
-              <label for="pf-end">تاریخ پایان</label>
-              <input class="input" id="pf-end" name="endDate" type="date" value="${esc(p.endDate)}" data-jalali-for="pf-end-hint">
-              <span class="jalali-hint" id="pf-end-hint"></span>
-              <span class="field-error" id="pf-end-err"></span>
+              <label for="pf-manager">مسئول فعالیت</label>
+              <input class="input" id="pf-manager" name="manager" type="text" maxlength="100" value="${esc(p.manager)}" placeholder="نام مسئول یا ناظر" list="people-list" autocomplete="off">
             </div>
             <div class="field">
-              <label for="pf-budget">بودجه <span class="hint">(میلیون تومان)</span></label>
-              <input class="input" id="pf-budget" name="budget" type="number" min="0" step="1" inputmode="numeric" value="${budgetM}" placeholder="مثلاً 850">
-              <span class="field-error" id="pf-budget-err"></span>
+              <label for="pf-pstart">تاریخ شروع برنامه‌ای <span class="req">*</span></label>
+              <input class="input" id="pf-pstart" name="plannedStart" type="date" value="${esc(p.plannedStart)}" data-jalali-for="pf-pstart-hint" required>
+              <span class="jalali-hint" id="pf-pstart-hint"></span>
+              <span class="field-error" id="pf-pstart-err"></span>
             </div>
             <div class="field">
-              <label for="pf-status">وضعیت پروژه</label>
+              <label for="pf-pend">تاریخ پایان برنامه‌ای</label>
+              <input class="input" id="pf-pend" name="plannedEnd" type="date" value="${esc(p.plannedEnd)}" data-jalali-for="pf-pend-hint">
+              <span class="jalali-hint" id="pf-pend-hint"></span>
+              <span class="field-error" id="pf-pend-err"></span>
+            </div>
+            <div class="field">
+              <label for="pf-astart">تاریخ شروع واقعی</label>
+              <input class="input" id="pf-astart" name="actualStart" type="date" value="${esc(p.actualStart)}" data-jalali-for="pf-astart-hint">
+              <span class="jalali-hint" id="pf-astart-hint"></span>
+            </div>
+            <div class="field">
+              <label for="pf-aend">تاریخ پایان واقعی</label>
+              <input class="input" id="pf-aend" name="actualEnd" type="date" value="${esc(p.actualEnd)}" data-jalali-for="pf-aend-hint">
+              <span class="jalali-hint" id="pf-aend-hint"></span>
+              <span class="field-error" id="pf-aend-err"></span>
+            </div>
+            <div class="field">
+              <label for="pf-planned">درصد پیشرفت برنامه‌ای</label>
+              <div class="range-row">
+                <input id="pf-planned" name="plannedProgress" type="range" min="0" max="100" step="1" value="${clamp(Math.round(Number(p.plannedProgress) || 0), 0, 100)}" data-range-out="pf-planned-out" aria-describedby="pf-planned-out">
+                <output class="range-num input" id="pf-planned-out" for="pf-planned">${faNum(p.plannedProgress)}٪</output>
+              </div>
+              <span class="hint">میزان پیشرفتی که طبق برنامه باید تا امروز محقق شده باشد.</span>
+            </div>
+            <div class="field">
+              <label for="pf-actual">درصد پیشرفت واقعی</label>
+              <div class="range-row">
+                <input id="pf-actual" name="actualProgress" type="range" min="0" max="100" step="1" value="${clamp(Math.round(Number(p.actualProgress) || 0), 0, 100)}" data-range-out="pf-actual-out" aria-describedby="pf-actual-out">
+                <output class="range-num input" id="pf-actual-out" for="pf-actual">${faNum(p.actualProgress)}٪</output>
+              </div>
+              <span class="hint">پیشرفت واقعی انجام‌شده؛ انحراف به‌صورت خودکار محاسبه می‌شود.</span>
+            </div>
+            <div class="field full">
+              <label for="pf-status">وضعیت فعالیت</label>
               <select class="input" id="pf-status" name="status">
                 ${PROJECT_STATUSES.map((s) => `<option value="${s.id}" ${s.id === p.status ? 'selected' : ''}>${s.label}</option>`).join('')}
               </select>
-            </div>
-            <div class="field full">
-              <label for="pf-progress">درصد پیشرفت</label>
-              <div class="range-row">
-                <input id="pf-progress" name="progress" type="range" min="0" max="100" step="1" value="${clamp(Math.round(Number(p.progress) || 0), 0, 100)}" aria-describedby="pf-progress-num">
-                <output class="range-num input" id="pf-progress-num" for="pf-progress">${faNum(p.progress)}٪</output>
-              </div>
-              <span class="hint">اگر وضعیت را «تکمیل» انتخاب کنید، پیشرفت به‌صورت خودکار ۱۰۰٪ می‌شود.</span>
+              <span class="hint">اگر وضعیت را «تکمیل» انتخاب کنید، پیشرفت واقعی به‌صورت خودکار ۱۰۰٪ می‌شود.</span>
             </div>
             <div class="field full">
               <label for="pf-desc">توضیحات</label>
-              <textarea class="input" id="pf-desc" name="description" rows="2" maxlength="1500" placeholder="هدف پروژه، دامنه کار و نکات مهم…">${esc(p.description)}</textarea>
+              <textarea class="input" id="pf-desc" name="description" rows="2" maxlength="1500" placeholder="شرح کار، محدوده فعالیت و نکات مهم…">${esc(p.description)}</textarea>
             </div>
           </div>
         </div>
         <div class="modal-foot">
           <button type="button" class="btn btn-ghost push" data-action="close-modal">انصراف</button>
-          <button type="submit" class="btn btn-primary">${icon('check', 16)} ${editing ? 'ذخیره تغییرات' : 'ایجاد پروژه'}</button>
+          <button type="submit" class="btn btn-primary">${icon('check', 16)} ${editing ? 'ذخیره تغییرات' : 'ایجاد فعالیت'}</button>
         </div>
       </form>`, {
-      label: editing ? 'ویرایش پروژه' : 'پروژه جدید',
+      label: editing ? 'ویرایش فعالیت' : 'فعالیت جدید',
       onMount: (root) => {
+        const form = root.querySelector('#project-form');
+        if (form) form.dataset.id = editing ? editing.id : '';
         refreshDatalist('people-list', allPeople());
+        refreshDatalist('contractors-list', allContractors());
         root.querySelectorAll('input[data-jalali-for]').forEach(updateJalaliHint);
       },
     });
   }
 
   function submitProjectForm(form) {
+    const gs = gSingular();
     const fd = new FormData(form);
     const title = String(fd.get('title') || '').trim();
     const titleInput = form.querySelector('#pf-title');
     markInvalid(titleInput, !title);
-    fieldError('pf-title-err', title ? '' : 'عنوان پروژه را وارد کنید.');
-    if (!title) { titleInput.focus(); return; }
+    fieldError('pf-title-err', title ? '' : 'عنوان فعالیت را وارد کنید.');
+
     const franchiseId = String(fd.get('franchiseId') || '');
-    if (!getFranchise(franchiseId)) { toast('فرانشیز انتخاب‌شده معتبر نیست.', 'error'); return; }
-    const startDate = String(fd.get('startDate') || '');
-    const endDate = String(fd.get('endDate') || '');
-    const endInput = form.querySelector('#pf-end');
-    let dateBad = false;
-    if (startDate && endDate && endDate < startDate) {
-      dateBad = true;
-      markInvalid(endInput, true);
-      fieldError('pf-end-err', 'تاریخ پایان نمی‌تواند قبل از تاریخ شروع باشد.');
-    } else {
-      markInvalid(endInput, false);
-      fieldError('pf-end-err', '');
+    if (!getFranchise(franchiseId)) { toast(`${gs} انتخاب‌شده معتبر نیست.`, 'error'); return; }
+
+    const plannedStart = String(fd.get('plannedStart') || '');
+    const plannedEnd = String(fd.get('plannedEnd') || '');
+    const actualStart = String(fd.get('actualStart') || '');
+    const actualEnd = String(fd.get('actualEnd') || '');
+
+    const pstartInput = form.querySelector('#pf-pstart');
+    const pendInput = form.querySelector('#pf-pend');
+    const aendInput = form.querySelector('#pf-aend');
+    let bad = false;
+
+    const pstartBad = !validDateStr(plannedStart);
+    markInvalid(pstartInput, pstartBad);
+    fieldError('pf-pstart-err', pstartBad ? 'تاریخ شروع برنامه‌ای را وارد کنید.' : '');
+    if (pstartBad) bad = true;
+
+    let pendBad = false;
+    if (plannedEnd && !validDateStr(plannedEnd)) pendBad = true;
+    if (!pendBad && validDateStr(plannedStart) && validDateStr(plannedEnd) && plannedEnd < plannedStart) pendBad = true;
+    markInvalid(pendInput, pendBad);
+    fieldError('pf-pend-err', pendBad ? (validDateStr(plannedEnd) && plannedEnd < plannedStart ? 'تاریخ پایان برنامه‌ای نمی‌تواند قبل از تاریخ شروع باشد.' : 'تاریخ پایان برنامه‌ای معتبر نیست.') : '');
+    if (pendBad) bad = true;
+
+    let aendBad = false;
+    let aendMsg = '';
+    if (actualStart && !validDateStr(actualStart)) { aendBad = true; aendMsg = 'تاریخ شروع واقعی معتبر نیست.'; }
+    else if (actualEnd && !validDateStr(actualEnd)) { aendBad = true; aendMsg = 'تاریخ پایان واقعی معتبر نیست.'; }
+    else if (actualEnd && !actualStart) { aendBad = true; aendMsg = 'برای ثبت تاریخ پایان واقعی، ابتدا تاریخ شروع واقعی را وارد کنید.'; }
+    else if (actualStart && actualEnd && actualEnd < actualStart) { aendBad = true; aendMsg = 'تاریخ پایان واقعی نمی‌تواند قبل از تاریخ شروع واقعی باشد.'; }
+    markInvalid(aendInput, aendBad);
+    fieldError('pf-aend-err', aendMsg);
+    if (aendBad) bad = true;
+
+    if (!title) { titleInput.focus(); }
+    if (bad) {
+      if (!title) return;
+      if (pstartBad) { pstartInput.focus(); return; }
+      if (pendBad) { pendInput.focus(); return; }
+      if (aendBad) { aendInput.focus(); return; }
+      return;
     }
-    const budgetM = Number(enDigits(String(fd.get('budget') || '0')));
-    if (!Number.isFinite(budgetM) || budgetM < 0) {
-      markInvalid(form.querySelector('#pf-budget'), true);
-      fieldError('pf-budget-err', 'بودجه را به‌صورت عدد مثبت وارد کنید.');
-      dateBad = true;
-    } else {
-      markInvalid(form.querySelector('#pf-budget'), false);
-      fieldError('pf-budget-err', '');
-    }
-    if (dateBad) return;
-    let status = PROJECT_STATUS_MAP[fd.get('status')] ? String(fd.get('status')) : 'pending';
-    let progress = clamp(Math.round(Number(enDigits(String(fd.get('progress') || '0')))) || 0, 0, 100);
-    if (status === 'done') progress = 100;
+    if (!title) return;
+
+    const rawStatus = String(fd.get('status') || 'notstarted');
+    const status = PROJECT_STATUS_MAP[rawStatus] ? rawStatus : 'notstarted';
+    const plannedProgress = clamp(Math.round(Number(enDigits(String(fd.get('plannedProgress') || '0'))) || 0), 0, 100);
+    let actualProgress = clamp(Math.round(Number(enDigits(String(fd.get('actualProgress') || '0'))) || 0), 0, 100);
+    if (status === 'done') actualProgress = 100;
+
     const data = {
       title: title.slice(0, 160),
       franchiseId,
+      discipline: DISCIPLINE_MAP[fd.get('discipline')] ? String(fd.get('discipline')) : 'civil',
+      contractor: String(fd.get('contractor') || '').trim().slice(0, 120),
       manager: String(fd.get('manager') || '').trim().slice(0, 100),
-      startDate: validDateStr(startDate) ? startDate : '',
-      endDate: validDateStr(endDate) ? endDate : '',
-      budget: Math.round(budgetM * 1e6),
-      progress,
+      plannedStart,
+      plannedEnd: validDateStr(plannedEnd) ? plannedEnd : '',
+      actualStart: validDateStr(actualStart) ? actualStart : '',
+      actualEnd: validDateStr(actualEnd) ? actualEnd : '',
+      plannedProgress,
+      actualProgress,
       status,
       description: String(fd.get('description') || '').trim().slice(0, 1500),
     };
@@ -1535,10 +2173,10 @@
       const target = getProject(editId);
       if (!target) { closeModal(); return; }
       Object.assign(target, data);
-      toast(`پروژه «${target.title}» به‌روزرسانی شد.`, 'success');
+      toast(`فعالیت «${target.title}» به‌روزرسانی شد.`, 'success');
     } else {
       state.projects.push({ id: uid('p'), ...data, createdAt: new Date().toISOString() });
-      toast(`پروژه «${data.title}» ایجاد شد.`, 'success');
+      toast(`فعالیت «${data.title}» ایجاد شد.`, 'success');
     }
     save();
     closeModal();
@@ -1555,8 +2193,9 @@
   }
 
   function openTaskModal(id, defaults = {}) {
+    const gs = gSingular();
     if (!state.projects.length) {
-      toast('برای ثبت وظیفه ابتدا یک پروژه ایجاد کنید.', 'info');
+      toast('برای ثبت وظیفه ابتدا یک فعالیت ایجاد کنید.', 'info');
       openProjectModal();
       return;
     }
@@ -1570,7 +2209,7 @@
     state.projects.forEach((p) => { (groups[p.franchiseId] = groups[p.franchiseId] || []).push(p); });
     const projOptions = Object.keys(groups).map((fid) => {
       const f = getFranchise(fid);
-      return `<optgroup label="${esc(f ? f.name : 'بدون فرانشیز')}">${groups[fid].map((p) => `<option value="${esc(p.id)}" ${p.id === t.projectId ? 'selected' : ''}>${esc(p.title)}</option>`).join('')}</optgroup>`;
+      return `<optgroup label="${esc(f ? f.name : 'بدون ' + gs)}">${groups[fid].map((p) => `<option value="${esc(p.id)}" ${p.id === t.projectId ? 'selected' : ''}>${esc(p.title)}</option>`).join('')}</optgroup>`;
     }).join('');
 
     openModal(`${modalHead(editing ? 'ویرایش وظیفه' : 'وظیفه جدید', 'مراحل انجام کار را به‌صورت چک‌لیست تعریف کنید؛ با تیک‌زدن همه موارد، وضعیت وظیفه خودکار «انجام‌شده» می‌شود.')}
@@ -1579,11 +2218,11 @@
           <div class="form-grid">
             <div class="field full">
               <label for="tf-title">عنوان وظیفه <span class="req">*</span></label>
-              <input class="input" id="tf-title" name="title" type="text" maxlength="160" value="${esc(t.title)}" placeholder="مثلاً طراحی صفحه محصول" required>
+              <input class="input" id="tf-title" name="title" type="text" maxlength="160" value="${esc(t.title)}" placeholder="مثلاً آرماتوربندی سقف طبقه سوم" required>
               <span class="field-error" id="tf-title-err"></span>
             </div>
-            <div class="field">
-              <label for="tf-project">پروژه <span class="req">*</span></label>
+            <div class="field full">
+              <label for="tf-project">فعالیت <span class="req">*</span></label>
               <select class="input" id="tf-project" name="projectId" required>${projOptions}</select>
             </div>
             <div class="field">
@@ -1602,7 +2241,7 @@
                 ${TASK_STATUSES.map((s) => `<option value="${s.id}" ${s.id === t.status ? 'selected' : ''}>${s.label}</option>`).join('')}
               </select>
             </div>
-            <div class="field full">
+            <div class="field">
               <label for="tf-due">مهلت انجام <span class="hint">(اختیاری)</span></label>
               <input class="input" id="tf-due" name="dueDate" type="date" value="${esc(t.dueDate)}" data-jalali-for="tf-due-hint">
               <span class="jalali-hint" id="tf-due-hint"></span>
@@ -1624,7 +2263,8 @@
       </form>`, {
       label: editing ? 'ویرایش وظیفه' : 'وظیفه جدید',
       onMount: (root) => {
-        root.querySelector('#task-form').dataset.id = editing ? editing.id : '';
+        const form = root.querySelector('#task-form');
+        if (form) form.dataset.id = editing ? editing.id : '';
         refreshDatalist('people-list', allPeople());
         updateJalaliHint(root.querySelector('#tf-due'));
       },
@@ -1639,9 +2279,8 @@
     fieldError('tf-title-err', title ? '' : 'عنوان وظیفه را وارد کنید.');
     if (!title) { titleInput.focus(); return; }
     const projectId = String(fd.get('projectId') || '');
-    if (!getProject(projectId)) { toast('پروژه انتخاب‌شده معتبر نیست.', 'error'); return; }
+    if (!getProject(projectId)) { toast('فعالیت انتخاب‌شده معتبر نیست.', 'error'); return; }
 
-    const seen = new Set();
     const checklist = [];
     form.querySelectorAll('#cl-editor .cl-row').forEach((row) => {
       const text = String(row.querySelector('input[type="text"]').value || '').trim().slice(0, 180);
@@ -1695,15 +2334,16 @@
 
   /* ---------------------------------------------------------------- حذف‌ها */
   function askDeleteFranchise(id) {
+    const gs = gSingular();
     const f = getFranchise(id);
     if (!f) return;
     const count = franchiseProjects(id).length;
     openConfirm({
-      title: `حذف فرانشیز «${f.name}»؟`,
+      title: `حذف ${gs} «${f.name}»؟`,
       text: count
-        ? `این فرانشیز دارای <b>${faNum(count)} پروژه</b> و وظایف مربوط به آن‌ها است. با حذف فرانشیز، همه پروژه‌ها و وظایف این شعبه نیز حذف می‌شوند. این عمل قابل بازگشت نیست.`
-        : 'با حذف این فرانشیز، اطلاعات آن برای همیشه پاک می‌شود. این عمل قابل بازگشت نیست.',
-      confirmLabel: 'حذف فرانشیز',
+        ? `این ${esc(gs)} دارای <b>${faNum(count)} فعالیت</b> و وظایف مربوط به آن‌ها است. با حذف ${esc(gs)}، همه فعالیت‌ها و وظایف آن نیز حذف می‌شوند. این عمل قابل بازگشت نیست.`
+        : `با حذف این ${esc(gs)}، اطلاعات آن برای همیشه پاک می‌شود. این عمل قابل بازگشت نیست.`,
+      confirmLabel: `حذف ${gs}`,
       iconName: 'trash',
       onConfirm: () => {
         const pids = new Set(franchiseProjects(id).map((p) => p.id));
@@ -1714,7 +2354,7 @@
         if (ui.taskFilters.franchise === id) ui.taskFilters.franchise = 'all';
         if (ui.taskFilters.project && pids.has(ui.taskFilters.project)) ui.taskFilters.project = 'all';
         save();
-        toast(`فرانشیز «${f.name}» حذف شد.`, 'success');
+        toast(`${gs} «${f.name}» حذف شد.`, 'success');
         render();
       },
     });
@@ -1725,18 +2365,18 @@
     if (!p) return;
     const count = projectTasks(id).length;
     openConfirm({
-      title: `حذف پروژه «${p.title}»؟`,
+      title: `حذف فعالیت «${p.title}»؟`,
       text: count
-        ? `این پروژه <b>${faNum(count)} وظیفه</b> دارد که همراه آن حذف می‌شوند. این عمل قابل بازگشت نیست.`
-        : 'با حذف این پروژه، اطلاعات آن برای همیشه پاک می‌شود. این عمل قابل بازگشت نیست.',
-      confirmLabel: 'حذف پروژه',
+        ? `این فعالیت <b>${faNum(count)} وظیفه</b> دارد که همراه آن حذف می‌شوند. این عمل قابل بازگشت نیست.`
+        : 'با حذف این فعالیت، اطلاعات آن برای همیشه پاک می‌شود. این عمل قابل بازگشت نیست.',
+      confirmLabel: 'حذف فعالیت',
       iconName: 'trash',
       onConfirm: () => {
         state.projects = state.projects.filter((x) => x.id !== id);
         state.tasks = state.tasks.filter((t) => t.projectId !== id);
         if (ui.taskFilters.project === id) ui.taskFilters.project = 'all';
         save();
-        toast(`پروژه «${p.title}» حذف شد.`, 'success');
+        toast(`فعالیت «${p.title}» حذف شد.`, 'success');
         render();
       },
     });
@@ -1758,7 +2398,6 @@
       },
     });
   }
-
 
   /* ========================================================================
      ۱۳) تم، اعلان‌ها، نوار کناری و شبکه
@@ -1822,7 +2461,19 @@
   }
 
   /* ========================================================================
-     ۱۴) پشتیبان‌گیری JSON
+     ۱۴) نام گروه‌بندی
+     ======================================================================== */
+  function saveGroupLabel(singularRaw, pluralRaw) {
+    const next = normalizeGroupLabel({ singular: singularRaw, plural: pluralRaw });
+    state.settings = { ...(state.settings || {}), groupLabel: next };
+    save();
+    render();
+    toast(`نام گروه‌بندی به «${next.singular}» (جمع: «${next.plural}») تغییر کرد.`, 'success');
+    return next;
+  }
+
+  /* ========================================================================
+     ۱۵) پشتیبان‌گیری JSON
      ======================================================================== */
   function exportData() {
     try {
@@ -1853,12 +2504,15 @@
     try { parsed = JSON.parse(text); } catch (e) { toast('فایل انتخاب‌شده JSON معتبر نیست.', 'error'); return; }
     const normalized = normalizeState(parsed);
     if (!normalized) { toast('ساختار فایل پشتیبان با این برنامه سازگار نیست.', 'error'); return; }
+    const gs = gSingular();
+    const gp = gPlural();
     const nf = normalized.franchises.length;
     const np = normalized.projects.length;
     const nt = normalized.tasks.length;
+    const fileLabel = normalized.settings.groupLabel;
     openConfirm({
       title: 'بازیابی داده‌ها از فایل پشتیبان',
-      text: `فایل شامل <b>${faNum(nf)} فرانشیز</b>، <b>${faNum(np)} پروژه</b> و <b>${faNum(nt)} وظیفه</b> است. با تأیید، داده‌های فعلی جایگزین می‌شوند.`,
+      text: `فایل شامل <b>${faNum(nf)} ${esc(gs)}</b>، <b>${faNum(np)} فعالیت</b> و <b>${faNum(nt)} وظیفه</b> است. با تأیید، داده‌های فعلی جایگزین می‌شوند و نام گروه‌بندی به «${esc(fileLabel.singular)} / ${esc(fileLabel.plural)}» تغییر می‌کند.`,
       confirmLabel: 'بازیابی داده‌ها',
       iconName: 'upload',
       onConfirm: () => {
@@ -1875,7 +2529,7 @@
   function askResetData() {
     openConfirm({
       title: 'بازنشانی به داده‌های نمونه؟',
-      text: 'همه تغییرات فعلی شما پاک و داده‌های نمونه اولیه (۴ فرانشیز، ۱۳ پروژه و ۲۷ وظیفه) جایگزین می‌شود. برای نگه‌داشتن نسخه فعلی، ابتدا خروجی JSON بگیرید.',
+      text: 'همه تغییرات فعلی شما پاک و داده‌های نمونه‌ی پروژه‌ی احداث (۵ واحد، ۲۱ فعالیت و ۲۷ وظیفه) به‌همراه نام پیش‌فرض گروه‌بندی جایگزین می‌شود. برای نگه‌داشتن نسخه فعلی، ابتدا خروجی JSON بگیرید.',
       confirmLabel: 'بازنشانی داده‌ها',
       iconName: 'refresh',
       onConfirm: () => {
@@ -1892,11 +2546,11 @@
   function askClearData() {
     openConfirm({
       title: 'حذف همه داده‌ها؟',
-      text: 'همه فرانشیزها، پروژه‌ها و وظایف حذف می‌شوند و فهرست خالی می‌شود. این عمل قابل بازگشت نیست؛ در صورت نیاز ابتدا خروجی پشتیبان بگیرید.',
+      text: `همه ${esc(gPlural())}، فعالیت‌ها و وظایف حذف می‌شوند و فهرست خالی می‌شود. نام گروه‌بندی و تم فعلی حفظ می‌شوند. این عمل قابل بازگشت نیست؛ در صورت نیاز ابتدا خروجی پشتیبان بگیرید.`,
       confirmLabel: 'حذف همه داده‌ها',
       iconName: 'trash',
       onConfirm: () => {
-        state = { version: DATA_VERSION, franchises: [], projects: [], tasks: [] };
+        state = { version: DATA_VERSION, settings: { groupLabel: { ...groupLabel() } }, franchises: [], projects: [], tasks: [] };
         ui.projectFilters = freshProjectFilters();
         ui.taskFilters = freshTaskFilters();
         save();
@@ -1907,7 +2561,377 @@
   }
 
   /* ========================================================================
-     ۱۵) عملیات (اکشن‌ها)
+     ۱۶) واردسازی CSV و قالب اکسل
+     ======================================================================== */
+  const CSV_HEADER_ALIASES = {
+    title: ['عنوان فعالیت', 'عنوان', 'فعالیت', 'نام فعالیت', 'title', 'activity', 'activity title', 'name', 'task'],
+    discipline: ['رشته کاری', 'رشته', 'رشته تخصصی', 'دیسیپلین', 'تخصص', 'discipline', 'trade'],
+    contractor: ['پیمانکار', 'پیمانکار مجری', 'شرکت', 'شرکت پیمانکار', 'contractor', 'vendor'],
+    manager: ['مسئول', 'مسئول فعالیت', 'ناظر', 'مدیر', 'مدیر فعالیت', 'manager', 'owner', 'supervisor'],
+    plannedStart: ['تاریخ شروع برنامه ای', 'شروع برنامه ای', 'شروع برنامه', 'تاریخ شروع برنامه', 'planned start', 'planned start date', 'plan start', 'start date', 'start'],
+    plannedEnd: ['تاریخ پایان برنامه ای', 'پایان برنامه ای', 'پایان برنامه', 'تاریخ پایان برنامه', 'planned end', 'planned end date', 'plan end', 'end date', 'end', 'finish date'],
+    actualStart: ['تاریخ شروع واقعی', 'شروع واقعی', 'actual start', 'actual start date', 'real start'],
+    actualEnd: ['تاریخ پایان واقعی', 'پایان واقعی', 'actual end', 'actual end date', 'actual finish', 'real end'],
+    plannedProgress: ['پیشرفت برنامه ای', 'درصد پیشرفت برنامه ای', 'درصد برنامه ای', 'پیشرفت برنامه', 'planned progress', 'planned percent', 'planned'],
+    actualProgress: ['پیشرفت واقعی', 'درصد پیشرفت واقعی', 'درصد پیشرفت', 'درصد واقعی', 'پیشرفت', 'actual progress', 'actual percent', 'progress', 'actual', 'percent'],
+    status: ['وضعیت', 'وضعیت فعالیت', 'status', 'state'],
+    description: ['توضیحات', 'توضیح', 'شرح', 'شرح فعالیت', 'description', 'desc', 'notes', 'note'],
+  };
+  const CSV_GROUP_ALIASES = ['واحد', 'واحدها', 'گروه', 'گروه بندی', 'ناحیه', 'نواحی', 'بلوک', 'فاز', 'رشته', 'رشته ها', 'پیمانکار', 'پیمانکاران', 'unit', 'units', 'group', 'groups', 'zone', 'block', 'building'];
+  const CSV_STATUS_ALIASES = {
+    notstarted: ['شروع نشده', 'شروعنشده', 'بدون شروع', 'notstarted', 'not started', 'pending', 'new', 'todo'],
+    active: ['در حال انجام', 'درحال انجام', 'در حال اجرا', 'در دست انجام', 'در دست اجرا', 'جاری', 'فعال', 'active', 'in progress', 'inprogress', 'doing', 'ongoing'],
+    done: ['تکمیل', 'تکمیل شده', 'تکمیلشده', 'انجام شده', 'پایان یافته', 'تمام شده', 'done', 'completed', 'complete', 'finished', 'closed'],
+    onhold: ['متوقف', 'متوقف شده', 'توقف', 'تعلیق', 'on hold', 'onhold', 'hold', 'paused', 'stopped'],
+  };
+  const CSV_DISCIPLINE_ALIASES = {
+    civil: ['عمران', 'سازه', 'ساختمان', 'سیویل', 'civil', 'structural'],
+    mechanical: ['مکانیکال', 'مکانیک', 'تاسیسات مکانیکی', 'تهویه', 'mechanical', 'hvac'],
+    piping: ['لوله کشی', 'لولهکشی', 'پایپینگ', 'piping', 'pipe'],
+    electrical: ['برق', 'الکتریکال', 'تاسیسات برقی', 'electrical', 'electric'],
+    instrumentation: ['ابزار دقیق', 'ابزاردقیق', 'ابزار دقیق و کنترل', 'کنترل', 'instrumentation', 'instrument', 'control', 'bms'],
+    painting: ['رنگ و عایق', 'رنگ', 'عایق', 'رنگ آمیزی', 'رنگکاری', 'painting', 'insulation', 'coating', 'paint'],
+    precommissioning: ['پیش راه اندازی', 'پیشراه اندازی', 'راه اندازی', 'کمیسیونینگ', 'precommissioning', 'pre commissioning', 'commissioning', 'startup'],
+  };
+  // کلید مقایسه: تبدیل حروف عربی، حذف نیم‌فاصله/فاصله و علائم رایج
+  const csvKey = (v) => normalizeFaText(String(v == null ? '' : v)).replace(/[\s*:：()（）_\-–—.]+/g, '');
+  const CSV_ALIAS_LOOKUP = (() => {
+    const out = {};
+    Object.keys(CSV_HEADER_ALIASES).forEach((field) => {
+      CSV_HEADER_ALIASES[field].forEach((a) => { out[csvKey(a)] = field; });
+    });
+    return out;
+  })();
+  const CSV_GROUP_KEYS = CSV_GROUP_ALIASES.map(csvKey);
+  const CSV_STATUS_LOOKUP = (() => {
+    const out = {};
+    Object.keys(CSV_STATUS_ALIASES).forEach((id) => {
+      CSV_STATUS_ALIASES[id].forEach((a) => { out[csvKey(a)] = id; });
+    });
+    return out;
+  })();
+  const CSV_DISCIPLINE_LOOKUP = (() => {
+    const out = {};
+    Object.keys(CSV_DISCIPLINE_ALIASES).forEach((id) => {
+      CSV_DISCIPLINE_ALIASES[id].forEach((a) => { out[csvKey(a)] = id; });
+    });
+    return out;
+  })();
+
+  function detectCsvDelimiter(text) {
+    const firstLine = String(text || '').split(/\r?\n/).find((l) => l.trim()) || '';
+    const counts = { ',': 0, ';': 0, '\t': 0 };
+    let inQ = false;
+    for (var i = 0; i < firstLine.length; i++) {
+      var ch = firstLine[i];
+      if (ch === '"') inQ = !inQ;
+      else if (!inQ && Object.prototype.hasOwnProperty.call(counts, ch)) counts[ch] += 1;
+    }
+    var best = ','; var bestN = 0;
+    Object.keys(counts).forEach((k) => { if (counts[k] > bestN) { bestN = counts[k]; best = k; } });
+    return best;
+  }
+
+  // تجزیه‌گر CSV با پشتیبانی از فیلدهای داخل نقل‌قول، نقل‌قول تکراری و شکستن سطر داخل سلول
+  function parseCsvText(text) {
+    let src = String(text || '');
+    if (src.charCodeAt(0) === 0xFEFF) src = src.slice(1);
+    const delim = detectCsvDelimiter(src);
+    const rows = [];
+    let row = [];
+    let field = '';
+    let inQ = false;
+    const pushRow = () => {
+      row.push(field);
+      field = '';
+      if (row.some((c) => String(c).trim() !== '')) rows.push(row);
+      row = [];
+    };
+    for (let i = 0; i < src.length; i++) {
+      const ch = src[i];
+      if (inQ) {
+        if (ch === '"') {
+          if (src[i + 1] === '"') { field += '"'; i++; } else inQ = false;
+        } else field += ch;
+      } else if (ch === '"' && field === '') {
+        inQ = true;
+      } else if (ch === delim) {
+        row.push(field); field = '';
+      } else if (ch === '\r' || ch === '\n') {
+        if (ch === '\r' && src[i + 1] === '\n') i++;
+        pushRow();
+      } else field += ch;
+    }
+    if (field !== '' || row.length) pushRow();
+    return rows;
+  }
+
+  // تاریخ: میلادی (YYYY-MM-DD / YYYY/MM/DD)، شمسی (YYYY/MM/DD)، سریال اکسل و ارقام فارسی
+  function parseImportDate(raw) {
+    const s0 = enDigits(String(raw == null ? '' : raw)).trim();
+    if (!s0) return '';
+    if (/^\d{5}(\.\d+)?$/.test(s0)) {
+      const n = Number(s0);
+      if (n > 20000 && n < 80000) {
+        const dt = new Date(Date.UTC(1899, 11, 30) + Math.round(n) * 86400000);
+        const iso = `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`;
+        return validDateStr(iso) ? iso : null;
+      }
+    }
+    let s = s0.replace(/[.\\]/g, '/').replace(/-/g, '/').replace(/\s+/g, ' ').trim();
+    s = s.split(' ')[0];
+    if (/^\d{8}$/.test(s)) s = `${s.slice(0, 4)}/${s.slice(4, 6)}/${s.slice(6, 8)}`;
+    const m = s.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+    if (m) {
+      const y = Number(m[1]); const mo = Number(m[2]); const d = Number(m[3]);
+      if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+      if (y >= 1700) {
+        const dt = new Date(y, mo - 1, d);
+        if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+        return isoOf(dt);
+      }
+      try {
+        const g = jalaaliToGregorian(y, mo, d);
+        const iso = `${g.gy}-${pad2(g.gm)}-${pad2(g.gd)}`;
+        const back = toJalaali(g.gy, g.gm, g.gd);
+        if (back.jy !== y || back.jm !== mo || back.jd !== d) return null;
+        return validDateStr(iso) ? iso : null;
+      } catch (e) { return null; }
+    }
+    const m2 = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (m2) {
+      const d = Number(m2[1]); const mo = Number(m2[2]); const y = Number(m2[3]);
+      if (y >= 1700) {
+        const dt = new Date(y, mo - 1, d);
+        if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+        return isoOf(dt);
+      }
+      return parseImportDate(`${y}/${mo}/${d}`);
+    }
+    return null;
+  }
+
+  function parseImportPercent(raw) {
+    const s = enDigits(String(raw == null ? '' : raw)).replace(/[٪%]/g, '').replace(/٫/g, '.').replace(/,/g, '').trim();
+    const n = parseFloat(s);
+    if (!Number.isFinite(n)) return 0;
+    return clamp(Math.round(n), 0, 100);
+  }
+
+  function mapImportStatus(raw) {
+    const key = csvKey(raw);
+    if (!key) return null;
+    return CSV_STATUS_LOOKUP[key] || null;
+  }
+
+  function mapImportDiscipline(raw) {
+    const text = normalizeFaText(String(raw == null ? '' : raw));
+    const key = csvKey(raw);
+    if (!key) return 'civil';
+    if (CSV_DISCIPLINE_LOOKUP[key]) return CSV_DISCIPLINE_LOOKUP[key];
+    if (key.includes('پیش') || key.includes('راهاندازی') || key.includes('راه اندازی') || key.includes('کمیسیون') || key.includes('commissioning') || key.includes('startup')) return 'precommissioning';
+    if (key.includes('ابزار') || key.includes('instrument') || key.includes('bms') || key.includes('کنترل')) return 'instrumentation';
+    if (key.includes('لوله') || key.includes('pipe')) return 'piping';
+    if (key.includes('رنگ') || key.includes('عایق') || key.includes('paint') || key.includes('insul')) return 'painting';
+    if (key.includes('مکانیک') || key.includes('تهویه') || key.includes('mech') || key.includes('hvac')) return 'mechanical';
+    if (key.includes('برق') || key.includes('الکتر') || key.includes('electr')) return 'electrical';
+    if (key.includes('عمران') || key.includes('ساز') || key.includes('ساختمان') || key.includes('civil') || key.includes('سیویل') || text.includes('سازه')) return 'civil';
+    return 'civil';
+  }
+
+  function parseCsvProjects(text) {
+    const rows = parseCsvText(text);
+    const gs = gSingular();
+    if (rows.length < 2) return { error: 'فایل CSV باید یک سطر عنوان ستون‌ها و حداقل یک سطر داده داشته باشد.' };
+    const header = rows[0].map(csvKey);
+    const groupKeySet = new Set([csvKey(gs), csvKey(gPlural()), ...CSV_GROUP_KEYS]);
+    const col = {};
+    header.forEach((h, idx) => {
+      if (!h) return;
+      const field = CSV_ALIAS_LOOKUP[h] || (groupKeySet.has(h) ? 'group' : null);
+      if (field && col[field] === undefined) col[field] = idx;
+    });
+    if (col.title === undefined) {
+      return { error: 'ستون «عنوان فعالیت» در سطر اول پیدا نشد؛ عنوان ستون‌ها را مطابق قالب CSV وارد کنید.' };
+    }
+    const getVal = (row, field) => {
+      const i = col[field];
+      return i === undefined ? '' : String(row[i] == null ? '' : row[i]).trim();
+    };
+
+    const existingByKey = new Map();
+    state.franchises.forEach((f) => {
+      existingByKey.set(normalizeFaText(f.name), f);
+      if (f.code) existingByKey.set('code:' + normalizeFaText(f.code), f);
+    });
+    const newGroups = [];
+    const projects = [];
+    let skipped = 0;
+    const skipReasons = [];
+
+    rows.slice(1).forEach((row, ri) => {
+      const rowNo = ri + 2;
+      if (!row.some((c) => String(c || '').trim())) return;
+      const title = getVal(row, 'title').replace(/\s+/g, ' ').trim().slice(0, 160);
+      if (!title) {
+        skipped += 1;
+        skipReasons.push(`سطر ${faNum(rowNo)}: عنوان فعالیت خالی است`);
+        return;
+      }
+      const ps = parseImportDate(getVal(row, 'plannedStart'));
+      const pe = parseImportDate(getVal(row, 'plannedEnd'));
+      const as = parseImportDate(getVal(row, 'actualStart'));
+      const ae = parseImportDate(getVal(row, 'actualEnd'));
+      if (ps === null || pe === null || as === null || ae === null) {
+        skipped += 1;
+        skipReasons.push(`سطر ${faNum(rowNo)}: قالب تاریخ نامعتبر است`);
+        return;
+      }
+
+      const gRaw = getVal(row, 'group').replace(/\s+/g, ' ').slice(0, 120);
+      const gKey = normalizeFaText(gRaw);
+      let target = null;
+      if (gKey) {
+        target = existingByKey.get(gKey) || existingByKey.get('code:' + gKey) || null;
+        if (!target) target = newGroups.find((x) => x._key === gKey) || null;
+      } else {
+        target = state.franchises[0] || newGroups[0] || null;
+      }
+      if (!target) {
+        const nextIdx = state.franchises.length + newGroups.length;
+        const name = gRaw || `${gs} ${faNum(nextIdx + 1)}`;
+        target = {
+          id: uid('f'),
+          name,
+          code: 'G-' + pad2(nextIdx + 1),
+          city: '',
+          manager: '',
+          phone: '',
+          color: PALETTE[nextIdx % PALETTE.length],
+          openedAt: '',
+          description: '',
+          createdAt: new Date().toISOString(),
+          _key: normalizeFaText(name),
+        };
+        newGroups.push(target);
+        existingByKey.set(normalizeFaText(name), target);
+      }
+
+      const discipline = mapImportDiscipline(getVal(row, 'discipline'));
+      const plannedProgress = parseImportPercent(getVal(row, 'plannedProgress'));
+      let actualProgress = parseImportPercent(getVal(row, 'actualProgress'));
+      let status = mapImportStatus(getVal(row, 'status'));
+      let plannedEndIso = pe || '';
+      let actualStartIso = as || '';
+      let actualEndIso = ae || '';
+      if (ps && plannedEndIso && plannedEndIso < ps) plannedEndIso = ps;
+      if (actualEndIso && !actualStartIso) actualEndIso = '';
+      if (actualStartIso && actualEndIso && actualEndIso < actualStartIso) actualEndIso = '';
+      if (!status) {
+        status = actualEndIso ? 'done' : (actualStartIso || actualProgress > 0 ? 'active' : 'notstarted');
+      }
+      if (status === 'done') actualProgress = 100;
+
+      projects.push({
+        id: uid('p'),
+        title,
+        franchiseId: target.id,
+        discipline,
+        contractor: getVal(row, 'contractor').slice(0, 120),
+        manager: getVal(row, 'manager').slice(0, 100),
+        plannedStart: ps || '',
+        plannedEnd: plannedEndIso,
+        actualStart: actualStartIso,
+        actualEnd: actualEndIso,
+        plannedProgress,
+        actualProgress,
+        status,
+        description: getVal(row, 'description').slice(0, 1500),
+        createdAt: new Date().toISOString(),
+      });
+    });
+
+    return { projects, newGroups, skipped, skipReasons, totalRows: rows.length - 1 };
+  }
+
+  function handleCsvFile(file) {
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) { toast('حجم فایل CSV بیش از حد مجاز (۸ مگابایت) است.', 'error'); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = parseCsvProjects(String(reader.result || ''));
+      if (result.error) { toast(result.error, 'error'); return; }
+      if (!result.projects.length) {
+        const why = result.skipped ? ` هر ${faNum(result.skipped)} ردیف دارای نقص اطلاعات بودند.` : '';
+        toast(`هیچ ردیف معتبری در فایل CSV پیدا نشد.${why}`, 'error');
+        return;
+      }
+      const gs = gSingular();
+      const reasons = result.skipReasons.slice(0, 3).map((r) => `<br>• ${esc(r)}`).join('');
+      const skippedText = result.skipped
+        ? `<br><b>${faNum(result.skipped)} ردیف</b> نادیده گرفته می‌شود:${reasons}${result.skipReasons.length > 3 ? '<br>• …' : ''}`
+        : '';
+      const newGroupsText = result.newGroups.length
+        ? `<br><b>${faNum(result.newGroups.length)} ${esc(gs)} جدید</b> ساخته می‌شود: ${result.newGroups.map((g) => `«${esc(g.name)}»`).join('، ')}`
+        : '';
+      openConfirm({
+        title: 'واردسازی فعالیت‌ها از CSV',
+        text: `فایل CSV شامل <b>${faNum(result.projects.length)} فعالیت معتبر</b> است که به فعالیت‌های فعلی اضافه می‌شود.${newGroupsText}${skippedText}<br>ادامه می‌دهید؟`,
+        confirmLabel: 'افزودن فعالیت‌ها',
+        iconName: 'fileSpreadsheet',
+        onConfirm: () => {
+          result.newGroups.forEach((g) => { delete g._key; state.franchises.push(g); });
+          result.projects.forEach((p) => { state.projects.push(p); });
+          save();
+          toast(`${faNum(result.projects.length)} فعالیت از CSV وارد شد${result.skipped ? ` و ${faNum(result.skipped)} ردیف نادیده گرفته شد` : ''}.`, 'success');
+          render();
+        },
+      });
+    };
+    reader.onerror = () => toast('خواندن فایل CSV ناموفق بود.', 'error');
+    reader.readAsText(file, 'utf-8');
+  }
+
+  function exportCsvTemplate() {
+    const gs = gSingular();
+    const isoToJalaliSlash = (iso) => {
+      try {
+        const [gy, gm, gd] = iso.split('-').map(Number);
+        const j = toJalaali(gy, gm, gd);
+        return `${j.jy}/${pad2(j.jm)}/${pad2(j.jd)}`;
+      } catch (e) { return ''; }
+    };
+    const headers = ['عنوان فعالیت', gs, 'رشته کاری', 'پیمانکار', 'مسئول', 'تاریخ شروع برنامه‌ای', 'تاریخ پایان برنامه‌ای', 'تاریخ شروع واقعی', 'تاریخ پایان واقعی', 'پیشرفت برنامه‌ای', 'پیشرفت واقعی', 'وضعیت', 'توضیحات'];
+    const rows = [
+      headers,
+      ['فونداسیون و اسکلت بتنی', `${gs} نمونه ۱`, 'عمران', 'شرکت عمران آبان', 'امیر حسینی', isoToJalaliSlash(addDays(-30)), isoToJalaliSlash(addDays(20)), isoToJalaliSlash(addDays(-28)), '', '60', '45', 'در حال انجام', 'نمونه ردیف در حال انجام با تاریخ شمسی'],
+      ['نصب روشنایی و تابلوهای برق', `${gs} نمونه ۲`, 'برق', 'برق و صنعت پارس', 'رضا کریمی', isoToJalaliSlash(addDays(-60)), isoToJalaliSlash(addDays(-10)), isoToJalaliSlash(addDays(-58)), isoToJalaliSlash(addDays(-8)), '100', '100', 'تکمیل', 'نمونه ردیف تکمیل‌شده'],
+      ['تست و راه‌اندازی تجهیزات', `${gs} نمونه ۱`, 'پیش‌راه‌اندازی', '', 'حسین محمدنژاد', addDays(5), addDays(25), '', '', '0', '0', 'شروع‌نشده', 'نمونه با تاریخ میلادی'],
+    ];
+    const escCell = (v) => {
+      const s = String(v == null ? '' : v);
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const csv = '\uFEFF' + rows.map((r) => r.map(escCell).join(',')).join('\r\n') + '\r\n';
+    try {
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'projectyar-csv-template.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      toast('قالب CSV دانلود شد؛ آن را در Excel باز کنید و فعالیت‌ها را جایگزین نمونه‌ها نمایید.', 'success');
+    } catch (err) {
+      console.error(err);
+      toast('تهیه قالب CSV ناموفق بود.', 'error');
+    }
+  }
+
+  /* ========================================================================
+     ۱۷) عملیات (اکشن‌ها)
      ======================================================================== */
   function clearTaskFilters() {
     ui.taskFilters = freshTaskFilters();
@@ -1942,6 +2966,11 @@
     'close-sidebar': () => closeSidebar(),
     'toggle-theme': () => setTheme(currentTheme() === 'dark' ? 'light' : 'dark', true),
     'set-theme': (el) => setTheme(el.dataset.theme, false),
+    'set-group-preset': (el) => {
+      const singular = el.dataset.singular || '';
+      if (!singular) return;
+      saveGroupLabel(singular, el.dataset.plural || '');
+    },
     goto: (el) => navigate(el.dataset.view),
     'new-franchise': () => openFranchiseModal(),
     'edit-franchise': (el) => openFranchiseModal(el.dataset.id),
@@ -1950,7 +2979,7 @@
       const f = getFranchise(el.dataset.id);
       ui.projectFilters = { ...freshProjectFilters(), franchise: el.dataset.id };
       navigate('projects');
-      if (f) toast(`پروژه‌های «${f.name}» نمایش داده می‌شود.`, 'info');
+      if (f) toast(`فعالیت‌های «${f.name}» نمایش داده می‌شود.`, 'info');
     },
     'new-project': (el) => openProjectModal(null, el.dataset.franchise || null),
     'edit-project': (el) => openProjectModal(el.dataset.id),
@@ -1987,6 +3016,7 @@
       row.remove();
     },
     'export-data': () => exportData(),
+    'export-csv-template': () => exportCsvTemplate(),
     'reset-data': () => askResetData(),
     'clear-data': () => askClearData(),
     'install-app': async () => {
@@ -2004,7 +3034,7 @@
   };
 
   /* ========================================================================
-     ۱۶) رویدادها
+     ۱۸) رویدادها
      ======================================================================== */
   let searchTimer = null;
   function scheduleSearchRender() {
@@ -2013,7 +3043,7 @@
       const el = document.activeElement;
       const caret = el && el.dataset && el.dataset.input === '1' && typeof el.selectionStart === 'number' ? el.selectionStart : null;
       render();
-      if (caret !== null) {
+      if (caret !== null && el && el.id) {
         const n = document.getElementById(el.id);
         if (n && typeof n.setSelectionRange === 'function') { try { n.setSelectionRange(caret, caret); } catch (e) { /* ignore */ } }
       }
@@ -2054,7 +3084,8 @@
 
   function onDocumentChange(event) {
     const el = event.target;
-    if (el.matches && el.matches('#import-file')) {
+    if (!el.matches) return;
+    if (el.matches('#import-file')) {
       const file = el.files && el.files[0];
       if (!file) return;
       if (file.size > 8 * 1024 * 1024) { toast('حجم فایل پشتیبان بیش از حد مجاز (۸ مگابایت) است.', 'error'); el.value = ''; return; }
@@ -2064,9 +3095,19 @@
       reader.readAsText(file, 'utf-8');
       return;
     }
-    if (el.matches && el.matches('[data-jalali-for]')) { updateJalaliHint(el); return; }
-    if (el.matches && el.matches('[data-pfilter]')) { ui.projectFilters[el.dataset.pfilter] = el.value; render(); return; }
-    if (el.matches && el.matches('[data-tfilter]')) {
+    if (el.matches('#csv-file')) {
+      const file = el.files && el.files[0];
+      el.value = '';
+      if (file) handleCsvFile(file);
+      return;
+    }
+    if (el.matches('[data-jalali-for]')) { updateJalaliHint(el); return; }
+    if (el.matches('[data-pfilter]')) {
+      ui.projectFilters[el.dataset.pfilter] = el.value;
+      render();
+      return;
+    }
+    if (el.matches('[data-tfilter]')) {
       const key = el.dataset.tfilter;
       ui.taskFilters[key] = el.value;
       if (key === 'franchise' && ui.taskFilters.project !== 'all') {
@@ -2076,17 +3117,17 @@
       render();
       return;
     }
-    if (el.matches && el.matches('#pf-status')) {
+    if (el.matches('#pf-status')) {
       const form = el.closest('form');
-      const range = form && form.querySelector('#pf-progress');
-      const out = form && form.querySelector('#pf-progress-num');
+      const range = form && form.querySelector('#pf-actual');
+      const out = form && form.querySelector('#pf-actual-out');
       if (el.value === 'done' && range) {
         range.value = 100;
         if (out) out.textContent = `${faNum(100)}٪`;
       }
       return;
     }
-    if (el.matches && el.matches('[data-check-toggle]')) {
+    if (el.matches('[data-check-toggle]')) {
       const t = getTask(el.dataset.task);
       if (!t) return;
       const item = t.checklist.find((c) => c.id === el.dataset.item);
@@ -2108,19 +3149,34 @@
     }
   }
 
+  function updateGroupLabelPreview(form) {
+    if (!form) return;
+    const sInput = form.querySelector('#gl-singular');
+    const pInput = form.querySelector('#gl-plural');
+    const preview = document.getElementById('gl-preview');
+    if (!sInput || !preview) return;
+    const next = normalizeGroupLabel({
+      singular: String(sInput.value || '').replace(/\s+/g, ' ').trim(),
+      plural: String(pInput ? pInput.value : '').replace(/\s+/g, ' ').trim(),
+    });
+    preview.textContent = `پیش‌نمایش: «${next.singular} جدید» • «${next.plural}» • «افزودن ${next.singular}» • «مقایسه ${next.plural}»`;
+  }
+
   function onDocumentInput(event) {
     const el = event.target;
     if (!el.matches) return;
-    if (el.id === 'pf-progress') {
-      const out = el.closest('form') && el.closest('form').querySelector('#pf-progress-num');
+    if (el.matches('[data-range-out]')) {
+      const out = document.getElementById(el.dataset.rangeOut);
       if (out) out.textContent = `${faNum(el.value)}٪`;
       return;
     }
+    if (el.id === 'gl-singular' || el.id === 'gl-plural') {
+      updateGroupLabelPreview(el.closest('form'));
+      return;
+    }
     if (el.matches('[data-pfilter="q"]')) {
-      const pos = el.selectionStart;
       ui.projectFilters.q = el.value;
       scheduleSearchRender();
-      void pos;
       return;
     }
     if (el.matches('[data-tfilter="q"]')) {
@@ -2141,6 +3197,29 @@
       ui.projectFilters = { ...freshProjectFilters(), q };
       if (input) input.value = '';
       navigate('projects');
+      return;
+    }
+    if (form.id === 'group-label-form') {
+      event.preventDefault();
+      const sInput = form.querySelector('#gl-singular');
+      const pInput = form.querySelector('#gl-plural');
+      const singular = String(sInput ? sInput.value : '').replace(/\s+/g, ' ').trim().slice(0, 30);
+      const pluralRaw = String(pInput ? pInput.value : '').replace(/\s+/g, ' ').trim().slice(0, 30);
+      let ok = true;
+      markInvalid(sInput, !singular);
+      fieldError('gl-singular-err', singular ? '' : 'نام مفرد گروه‌بندی را وارد کنید.');
+      if (!singular) { ok = false; if (sInput) sInput.focus(); }
+      if (pluralRaw && singular && pluralRaw === singular) {
+        markInvalid(pInput, true);
+        fieldError('gl-plural-err', 'نام جمع نباید با نام مفرد یکسان باشد.');
+        ok = false;
+        if (pInput) pInput.focus();
+      } else {
+        markInvalid(pInput, false);
+        fieldError('gl-plural-err', '');
+      }
+      if (!ok) return;
+      saveGroupLabel(singular, pluralRaw);
       return;
     }
     if (form.id === 'franchise-form') { event.preventDefault(); submitFranchiseForm(form); return; }
@@ -2217,13 +3296,14 @@
   }
 
   /* ========================================================================
-     ۱۷) راه‌اندازی
+     ۱۹) راه‌اندازی
      ======================================================================== */
   const RENDERERS = {
     dashboard: renderDashboard,
     franchises: renderFranchises,
     compare: renderCompare,
     projects: renderProjects,
+    gantt: renderGantt,
     tasks: renderTasks,
     settings: renderSettings,
   };
