@@ -54,7 +54,7 @@ dashboard/
 ├── index.html              پوسته برنامه و ناوبری
 ├── styles.css              استایل‌ها، تم روشن/تاریک و واکنش‌گرایی
 ├── app.js                  منطق برنامه (داده، نمودارها، گانت، CSV، مودال‌ها، رویدادها)
-├── sw.js                   سرویس‌ور آفلاین PWA (کش projectyar-v3.0.1)
+├── sw.js                   سرویس‌ور آفلاین PWA (کش projectyar-v3.0.2)
 ├── manifest.json           مانیفست نصب PWA
 ├── .nojekyll               جلوگیری از پردازش Jekyll در GitHub Pages
 ├── assets/fonts/           فونت وزیرمتن (Regular / Medium / Bold)
@@ -63,14 +63,14 @@ dashboard/
 
 ## انتشار روی GitHub Pages
 
-نشانی منتشرشده: <https://hmohammadnezhad2020-lgtm.github.io/quiz-project/dashboard/>
+همه‌ی مسیرهای این پوشه نسبی (`./`) هستند؛ بنابراین داشبورد هم در ریشه‌ی دامنه و هم در هر زیرمسیر (مثل `./dashboard/` روی GitHub Pages) بدون تغییر کار می‌کند و نشانی انتشار به نام مخزن وابسته نیست. نشانی نهایی در بخش Actions و Pages مخزن نمایش داده می‌شود.
 
-مخزن `quiz-project` شامل ورک‌فلو `.github/workflows/deploy-pages.yml` است. پس از push روی شاخه `main`:
+مخزن شامل ورک‌فلو `.github/workflows/deploy-pages.yml` است. پس از push روی شاخه `main`:
 
 1. در GitHub به **Settings → Pages** بروید و در بخش **Build and deployment** گزینه **Source** را روی **GitHub Actions** بگذارید.
-2. ورک‌فلو به‌طور خودکار پوشه `dashboard` را منتشر می‌کند و آدرس سایت در بخش Actions و Pages نمایش داده می‌شود.
+2. ورک‌فلو به‌طور خودکار پوشه `dashboard` را منتشر می‌کند.
 
-> تا زمانی که Source روی حالت پیش‌فرض (سرو از ریشهٔ `main`) باشد، داشبورد از همان مسیر `dashboard/` در دسترس است و سرویس‌ور با دامنهٔ `./dashboard/` کار می‌کند.
+> تا زمانی که Source روی حالت پیش‌فرض (سرو از ریشهٔ `main`) باشد، داشبورد از مسیر نسبی `./dashboard/` در دسترس است و سرویس‌ور با دامنهٔ نسبی خودش کار می‌کند.
 
 ## نسخه و مجوز
 
