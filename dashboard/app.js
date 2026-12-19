@@ -2210,23 +2210,9 @@
       toast('پروژه‌یار روی دستگاه نصب شد. 🎉', 'success');
       if (ui.view === 'settings') render();
     });
-  }
-
-  function registerServiceWorker() {
-    if (!('serviceWorker' in navigator)) return;
-    if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').then((reg) => {
-        reg.addEventListener('updatefound', () => {
-          const sw = reg.installing;
-          if (!sw) return;
-          sw.addEventListener('statechange', () => {
-            if (sw.state === 'installed' && navigator.serviceWorker.controller) {
-              toast('نسخه جدید برنامه آماده است؛ صفحه را یک‌بار تازه‌سازی کنید.', 'info');
-            }
-          });
-        });
-      }).catch((err) => console.warn('[پروژه‌یار] ثبت سرویس‌ور ناموفق بود:', err));
+    // سرویس‌ور در index.html با مسیر نسبی ./sw.js ثبت می‌شود؛ این رویداد پس از آماده‌شدن نسخه جدید می‌رسد.
+    window.addEventListener('py:sw-update', () => {
+      toast('نسخه جدید برنامه آماده است؛ صفحه را یک‌بار تازه‌سازی کنید.', 'info');
     });
   }
 
@@ -2248,7 +2234,6 @@
     bindEvents();
     applyTheme(currentTheme());
     render();
-    registerServiceWorker();
     if (ui.loadWarning) toast(ui.loadWarning, 'error');
   }
 

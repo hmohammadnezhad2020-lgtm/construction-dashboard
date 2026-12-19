@@ -10,11 +10,11 @@
   <meta name="apple-mobile-web-app-title" content="پروژه‌یار">
   <title>پروژه‌یار | داشبورد مدیریت پروژه و فرانشیز</title>
 
-  <link rel="manifest" href="manifest.json">
-  <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="preload" href="assets/fonts/Vazirmatn-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="preload" href="./assets/fonts/Vazirmatn-Regular.woff2" as="font" type="font/woff2" crossorigin>
 
   <script>
     // اعمال تم ذخیره‌شده پیش از اولین رندر تا از پرش رنگ جلوگیری شود
@@ -29,7 +29,7 @@
     })();
   </script>
 
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <a class="skip-link" href="#view">پرش به محتوای اصلی</a>
@@ -141,6 +141,30 @@
     <div class="noscript">برای استفاده از داشبورد پروژه‌یار لطفاً جاوااسکریپت مرورگر را فعال کنید.</div>
   </noscript>
 
-  <script src="app.js" defer></script>
+  <script src="./app.js" defer></script>
+
+  <script>
+    // ثبت سرویس‌ور آفلاین با مسیر نسبی (./sw.js)
+    // تا هم در ریشه دامنه و هم در زیرمسیر GitHub Pages (مثل /quiz-project/) کار کند.
+    (function () {
+      if (!('serviceWorker' in navigator)) return;
+      if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').then(function (reg) {
+          reg.addEventListener('updatefound', function () {
+            var sw = reg.installing;
+            if (!sw) return;
+            sw.addEventListener('statechange', function () {
+              if (sw.state === 'installed' && navigator.serviceWorker.controller) {
+                window.dispatchEvent(new CustomEvent('py:sw-update'));
+              }
+            });
+          });
+        }).catch(function (err) {
+          console.warn('[پروژه‌یار] ثبت سرویس‌ور ناموفق بود:', err);
+        });
+      });
+    })();
+  </script>
 </body>
 </html>
