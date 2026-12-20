@@ -11,7 +11,7 @@
      ======================================================================== */
   const STORAGE_KEY = 'py-data-v3';
   const THEME_KEY = 'py-theme';
-  const APP_VERSION = '3.0.0';
+  const APP_VERSION = '3.1.0';
   const DATA_VERSION = 3;
 
   const PROJECT_STATUSES = [
@@ -720,7 +720,7 @@
       projects: { title: 'فعالیت‌ها', sub: 'مدیریت فعالیت‌های احداث، پیشرفت برنامه‌ای و واقعی' },
       gantt: { title: 'نمودار گانت', sub: 'نمای زمانی برنامه‌ای و واقعی فعالیت‌های احداث' },
       tasks: { title: 'وظایف و چک‌لیست', sub: 'پیگیری وظایف فعالیت‌ها به‌صورت چک‌لیستی' },
-      settings: { title: 'تنظیمات و داده‌ها', sub: 'ظاهر، نام گروه‌بندی، پشتیبان‌گیری JSON و واردسازی CSV' },
+      settings: { title: 'تنظیمات و داده‌ها', sub: 'ظاهر، نام گروه‌بندی، پشتیبان‌گیری JSON و واردسازی Excel و CSV' },
     };
     return map[view] || map.dashboard;
   }
@@ -1770,7 +1770,7 @@
 
       <section class="card card-pad settings-card settings-wide" id="data-card">
         <h3>${icon('database', 18)} داده‌ها و پشتیبان‌گیری</h3>
-        <p>تمام ${esc(gp)}، فعالیت‌ها، وظایف و چک‌لیست‌ها به‌صورت محلی در مرورگر شما (localStorage) نگهداری می‌شوند و هیچ داده‌ای به سرور ارسال نمی‌شود. برای انتقال یا نگهداری نسخه پشتیبان از خروجی JSON و برای ورود انبوه فعالیت‌ها از فایل CSV یا Excel استفاده کنید.</p>
+        <p>تمام ${esc(gp)}، فعالیت‌ها، وظایف و چک‌لیست‌ها به‌صورت محلی در مرورگر شما (localStorage) نگهداری می‌شوند و هیچ داده‌ای به سرور ارسال نمی‌شود. برای نگهداری نسخه پشتیبان از «دانلود پشتیبان (JSON)» و برای ورود انبوه فعالیت‌ها از فایل Excel (با پسوند xlsx یا xls) یا CSV استفاده کنید.</p>
         <div class="data-stats">
           <div class="data-stat"><b>${faNum(state.franchises.length)}</b><span>${esc(gs)}</span></div>
           <div class="data-stat"><b>${faNum(state.projects.length)}</b><span>فعالیت</span></div>
@@ -1780,16 +1780,17 @@
           <div class="data-stat"><b>${faNum(allPeople().length)}</b><span>نفر تیم</span></div>
         </div>
         <div class="settings-actions">
-          <button type="button" class="btn btn-ghost btn-sm" data-action="export-data">${icon('download', 16)} خروجی پشتیبان (JSON)</button>
-          <label class="btn btn-ghost btn-sm file-btn">${icon('upload', 16)} بازیابی JSON<input type="file" id="import-file" accept=".json,application/json" aria-label="انتخاب فایل پشتیبان JSON"></label>
-          <label class="btn btn-primary btn-sm file-btn">${icon('fileSpreadsheet', 16)} واردسازی CSV / Excel<input type="file" id="csv-file" accept=".csv,text/csv,.txt,text/plain" aria-label="انتخاب فایل CSV برای واردسازی فعالیت‌ها"></label>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="export-data">${icon('download', 16)} دانلود پشتیبان (JSON)</button>
+          <label class="btn btn-ghost btn-sm file-btn">${icon('upload', 16)} بازیابی از پشتیبان<input type="file" id="import-file" accept=".json,application/json" aria-label="انتخاب فایل پشتیبان JSON برای بازیابی"></label>
+          <label class="btn btn-primary btn-sm file-btn">${icon('fileSpreadsheet', 16)} واردسازی Excel / CSV<input type="file" id="csv-file" accept=".xlsx,.xls,.xlsm,.xlsb,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,text/plain" aria-label="انتخاب فایل Excel یا CSV برای واردسازی فعالیت‌ها"></label>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="export-excel-template">${icon('fileSpreadsheet', 16)} دانلود قالب Excel</button>
           <button type="button" class="btn btn-ghost btn-sm" data-action="export-csv-template">${icon('download', 16)} دانلود قالب CSV</button>
           <button type="button" class="btn btn-soft btn-sm" data-action="reset-data">${icon('refresh', 16)} بازنشانی داده‌های نمونه</button>
           <button type="button" class="btn btn-danger-soft btn-sm" data-action="clear-data">${icon('trash', 16)} حذف همه داده‌ها</button>
         </div>
         <div class="csv-hint">
-          <strong>${icon('fileSpreadsheet', 16)} راهنمای واردسازی CSV (ذخیره‌شده از Excel)</strong>
-          <p>سطر اول باید عنوان ستون‌ها باشد. جداکننده‌ی کاما (,) یا نقطه‌ویرگول (;) پشتیبانی می‌شود. تاریخ‌ها می‌توانند میلادی (2026-03-21) یا شمسی (1405/01/01) باشند و وضعیت‌ها یکی از «شروع‌نشده»، «در حال انجام»، «تکمیل» یا «متوقف» ثبت شوند.</p>
+          <strong>${icon('fileSpreadsheet', 16)} راهنمای واردسازی Excel و CSV</strong>
+          <p>فایل <b>Excel</b> (پسوند xlsx، xls، xlsm یا xlsb) یا فایل <b>CSV</b> ذخیره‌شده از Excel را انتخاب کنید. در فایل اکسل، اولین برگه‌ی دارای داده خوانده می‌شود و سطر اول باید عنوان ستون‌ها باشد. در CSV جداکننده‌ی کاما (,) یا نقطه‌ویرگول (;) یا Tab پشتیبانی می‌شود. تاریخ‌ها می‌توانند شمسی (1405/01/01)، میلادی (2026-03-21) یا تاریخ واقعی اکسل باشند و وضعیت‌ها یکی از «شروع‌نشده»، «در حال انجام»، «تکمیل» یا «متوقف» ثبت شوند.</p>
           <div class="csv-cols">${csvCols}</div>
           <p class="muted">ردیف‌های بدون «عنوان فعالیت» نادیده گرفته می‌شوند؛ ${esc(gp)} جدید به‌صورت خودکار ساخته می‌شوند و فعالیت‌های معتبر به داده‌های فعلی اضافه می‌گردند.</p>
         </div>
@@ -2494,12 +2495,14 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `projectyar-backup-${todayISO()}.json`;
+      const j = todayJalali();
+      const fileName = `projectyar-backup-${j.jy}-${pad2(j.jm)}-${pad2(j.jd)}.json`;
+      a.download = fileName;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1500);
-      toast('فایل پشتیبان JSON دانلود شد.', 'success');
+      toast(`فایل پشتیبان «${fileName}» دانلود شد.`, 'success');
     } catch (err) {
       console.error(err);
       toast('تهیه خروجی ناموفق بود.', 'error');
@@ -2568,7 +2571,7 @@
   }
 
   /* ========================================================================
-     ۱۶) واردسازی CSV و قالب اکسل
+     ۱۶) واردسازی Excel و CSV، قالب‌های نمونه و خروجی
      ======================================================================== */
   const CSV_HEADER_ALIASES = {
     title: ['عنوان فعالیت', 'عنوان', 'فعالیت', 'نام فعالیت', 'title', 'activity', 'activity title', 'name', 'task'],
@@ -2746,10 +2749,10 @@
     return 'civil';
   }
 
-  function parseCsvProjects(text) {
-    const rows = parseCsvText(text);
+  function parseProjectRows(rows, opts = {}) {
+    const source = opts.source || 'CSV';
     const gs = gSingular();
-    if (rows.length < 2) return { error: 'فایل CSV باید یک سطر عنوان ستون‌ها و حداقل یک سطر داده داشته باشد.' };
+    if (!rows || rows.length < 2) return { error: `فایل ${source} باید یک سطر عنوان ستون‌ها و حداقل یک سطر داده داشته باشد.` };
     const header = rows[0].map(csvKey);
     const groupKeySet = new Set([csvKey(gs), csvKey(gPlural()), ...CSV_GROUP_KEYS]);
     const col = {};
@@ -2759,7 +2762,7 @@
       if (field && col[field] === undefined) col[field] = idx;
     });
     if (col.title === undefined) {
-      return { error: 'ستون «عنوان فعالیت» در سطر اول پیدا نشد؛ عنوان ستون‌ها را مطابق قالب CSV وارد کنید.' };
+      return { error: `ستون «عنوان فعالیت» در سطر اول فایل ${source} پیدا نشد؛ عنوان ستون‌ها را مطابق قالب نمونه وارد کنید.` };
     }
     const getVal = (row, field) => {
       const i = col[field];
@@ -2861,45 +2864,169 @@
     return { projects, newGroups, skipped, skipReasons, totalRows: rows.length - 1 };
   }
 
-  function handleCsvFile(file) {
-    if (!file) return;
-    if (file.size > 8 * 1024 * 1024) { toast('حجم فایل CSV بیش از حد مجاز (۸ مگابایت) است.', 'error'); return; }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = parseCsvProjects(String(reader.result || ''));
-      if (result.error) { toast(result.error, 'error'); return; }
-      if (!result.projects.length) {
-        const why = result.skipped ? ` هر ${faNum(result.skipped)} ردیف دارای نقص اطلاعات بودند.` : '';
-        toast(`هیچ ردیف معتبری در فایل CSV پیدا نشد.${why}`, 'error');
-        return;
-      }
-      const gs = gSingular();
-      const reasons = result.skipReasons.slice(0, 3).map((r) => `<br>• ${esc(r)}`).join('');
-      const skippedText = result.skipped
-        ? `<br><b>${faNum(result.skipped)} ردیف</b> نادیده گرفته می‌شود:${reasons}${result.skipReasons.length > 3 ? '<br>• …' : ''}`
-        : '';
-      const newGroupsText = result.newGroups.length
-        ? `<br><b>${faNum(result.newGroups.length)} ${esc(gs)} جدید</b> ساخته می‌شود: ${result.newGroups.map((g) => `«${esc(g.name)}»`).join('، ')}`
-        : '';
-      openConfirm({
-        title: 'واردسازی فعالیت‌ها از CSV',
-        text: `فایل CSV شامل <b>${faNum(result.projects.length)} فعالیت معتبر</b> است که به فعالیت‌های فعلی اضافه می‌شود.${newGroupsText}${skippedText}<br>ادامه می‌دهید؟`,
-        confirmLabel: 'افزودن فعالیت‌ها',
-        iconName: 'fileSpreadsheet',
-        onConfirm: () => {
-          result.newGroups.forEach((g) => { delete g._key; state.franchises.push(g); });
-          result.projects.forEach((p) => { state.projects.push(p); });
-          save();
-          toast(`${faNum(result.projects.length)} فعالیت از CSV وارد شد${result.skipped ? ` و ${faNum(result.skipped)} ردیف نادیده گرفته شد` : ''}.`, 'success');
-          render();
-        },
-      });
-    };
-    reader.onerror = () => toast('خواندن فایل CSV ناموفق بود.', 'error');
-    reader.readAsText(file, 'utf-8');
+  function parseCsvProjects(text) {
+    return parseProjectRows(parseCsvText(text), { source: 'CSV' });
   }
 
-  function exportCsvTemplate() {
+  /* ---------- خواندن فایل‌های اکسل (xlsx / xls / xlsm / xlsb) با کتابخانه محلی ---------- */
+  const EXCEL_EXT_RE = /\.(xlsx|xlsm|xlsb|xls)$/i;
+
+  function isExcelFile(file) {
+    return EXCEL_EXT_RE.test(file.name || '') || /spreadsheetml|ms-excel/i.test(file.type || '');
+  }
+
+  // تبدیل هر سلول اکسل به مقدار قابل فهم برای parseProjectRows
+  // (تاریخ واقعی اکسل → ISO، درصد قالب‌بندی‌شده → عدد ۰ تا ۱۰۰، بقیه → متن/عدد)
+  function excelCellValue(XLSX, cell, date1904) {
+    if (!cell || cell.v == null) return '';
+    const v = cell.v;
+    if (v instanceof Date) return isNaN(v.getTime()) ? '' : isoOf(v);
+    if (cell.t === 'n') {
+      const fmt = cell.z ? String(cell.z) : '';
+      let isDateFmt = false;
+      try { isDateFmt = !!(XLSX.SSF && typeof XLSX.SSF.is_date === 'function' && XLSX.SSF.is_date(fmt)); } catch (e) { isDateFmt = false; }
+      if (isDateFmt) {
+        try {
+          const dc = XLSX.SSF.parse_date_code(v, { date1904: !!date1904 });
+          if (dc && dc.y && dc.m && dc.d) return `${dc.y}-${pad2(dc.m)}-${pad2(dc.d)}`;
+        } catch (e) { /* ignore */ }
+        return String(v);
+      }
+      if (fmt.indexOf('%') !== -1 && Math.abs(v) > 0 && Math.abs(v) <= 1.0000001) {
+        return String(Math.round(v * 10000) / 100);
+      }
+      return Number.isInteger(v) ? String(v) : String(Math.round(v * 1e6) / 1e6);
+    }
+    if (cell.t === 'b') return v ? 'TRUE' : 'FALSE';
+    if (cell.t === 'e') return '';
+    return String(cell.w != null ? cell.w : v);
+  }
+
+  function excelSheetRows(XLSX, ws, date1904) {
+    if (!ws || !ws['!ref']) return [];
+    const range = XLSX.utils.decode_range(ws['!ref']);
+    const rows = [];
+    for (let r = range.s.r; r <= range.e.r; r++) {
+      const row = [];
+      for (let c = range.s.c; c <= range.e.c; c++) {
+        row.push(excelCellValue(XLSX, ws[XLSX.utils.encode_cell({ r, c })], date1904));
+      }
+      rows.push(row);
+    }
+    return rows;
+  }
+
+  // بررسی امضای فایل تا فایل‌های نامرتبط (مثلاً متن ساده با پسوند xlsx) به‌جای خطای مبهم رد شوند
+  function looksLikeExcelBuffer(buffer, fileName) {
+    const u = new Uint8Array(buffer || []);
+    if (u.length < 8) return false;
+    const zip = u[0] === 0x50 && u[1] === 0x4b && (u[2] === 0x03 || u[2] === 0x05 || u[2] === 0x07);
+    if (/\.(xlsx|xlsm|xlsb)$/i.test(fileName || '')) return zip;
+    const ole = u[0] === 0xD0 && u[1] === 0xCF && u[2] === 0x11 && u[3] === 0xE0;
+    if (ole) return true;
+    // برخی سامانه‌ها خروجی را با پسوند xls ولی به‌صورت جدول HTML/XML ذخیره می‌کنند
+    let head = '';
+    try { head = new TextDecoder('utf-8').decode(u.slice(0, 512)).replace(/^\uFEFF/, '').trimStart().toLowerCase(); } catch (e) { head = ''; }
+    return head.startsWith('<') || head.startsWith('mime-version');
+  }
+
+  function readExcelWorkbook(buffer, fileName) {
+    const XLSX = window.XLSX;
+    if (!XLSX || typeof XLSX.read !== 'function') {
+      return { error: 'کتابخانه خواندن فایل اکسل بارگذاری نشده است؛ صفحه را دوباره باز کنید یا فایل را با قالب CSV وارد کنید.' };
+    }
+    if (!looksLikeExcelBuffer(buffer, fileName)) {
+      return { error: 'فایل انتخاب‌شده یک فایل اکسل معتبر (xlsx یا xls) نیست؛ اگر فایل CSV دارید با همان قالب وارد کنید.' };
+    }
+    let wb;
+    try {
+      // cellNF برای تشخیص قالب درصد و تاریخ روی سلول‌ها لازم است
+      wb = XLSX.read(new Uint8Array(buffer), { type: 'array', cellNF: true });
+    } catch (err) {
+      console.error(err);
+      return { error: 'خواندن فایل اکسل ناموفق بود؛ از سالم و بدون رمز بودن فایل (xlsx یا xls) مطمئن شوید.' };
+    }
+    const date1904 = !!(wb.Workbook && wb.Workbook.WBProps && wb.Workbook.WBProps.date1904);
+    const names = Array.isArray(wb.SheetNames) ? wb.SheetNames : [];
+    const sheets = names.map((name) => ({ name, rows: excelSheetRows(XLSX, wb.Sheets[name], date1904) }));
+    const withHeader = sheets.find((s) => s.rows.some((r) => r.filter((c) => String(c).trim() !== '').length >= 2));
+    if (withHeader) return { rows: withHeader.rows, sheetName: withHeader.name };
+    const nonEmpty = sheets.find((s) => s.rows.some((r) => r.some((c) => String(c).trim() !== '')));
+    if (nonEmpty) return { rows: nonEmpty.rows, sheetName: nonEmpty.name };
+    return { error: 'هیچ برگه‌ی دارای داده‌ای در فایل اکسل پیدا نشد.' };
+  }
+
+  function applyImportResult(result, sourceLabel, detail) {
+    if (result.error) { toast(result.error, 'error'); return; }
+    if (!result.projects.length) {
+      const why = result.skipped ? ` هر ${faNum(result.skipped)} ردیف دارای نقص اطلاعات بودند.` : '';
+      toast(`هیچ ردیف معتبری در فایل ${sourceLabel} پیدا نشد.${why}`, 'error');
+      return;
+    }
+    const gs = gSingular();
+    const reasons = result.skipReasons.slice(0, 3).map((r) => `<br>• ${esc(r)}`).join('');
+    const skippedText = result.skipped
+      ? `<br><b>${faNum(result.skipped)} ردیف</b> نادیده گرفته می‌شود:${reasons}${result.skipReasons.length > 3 ? '<br>• …' : ''}`
+      : '';
+    const newGroupsText = result.newGroups.length
+      ? `<br><b>${faNum(result.newGroups.length)} ${esc(gs)} جدید</b> ساخته می‌شود: ${result.newGroups.map((g) => `«${esc(g.name)}»`).join('، ')}`
+      : '';
+    const detailText = detail ? ` (${esc(detail)})` : '';
+    openConfirm({
+      title: `واردسازی فعالیت‌ها از ${sourceLabel}`,
+      text: `فایل ${sourceLabel}${detailText} شامل <b>${faNum(result.projects.length)} فعالیت معتبر</b> است که به فعالیت‌های فعلی اضافه می‌شود.${newGroupsText}${skippedText}<br>ادامه می‌دهید؟`,
+      confirmLabel: 'افزودن فعالیت‌ها',
+      iconName: 'fileSpreadsheet',
+      onConfirm: () => {
+        result.newGroups.forEach((g) => { delete g._key; state.franchises.push(g); });
+        result.projects.forEach((p) => { state.projects.push(p); });
+        save();
+        toast(`${faNum(result.projects.length)} فعالیت از ${sourceLabel} وارد شد${result.skipped ? ` و ${faNum(result.skipped)} ردیف نادیده گرفته شد` : ''}.`, 'success');
+        render();
+      },
+    });
+  }
+
+  function decodeCsvBuffer(buffer) {
+    let text = '';
+    try { text = new TextDecoder('utf-8').decode(buffer); } catch (e) { text = ''; }
+    // فایل‌های CSV ذخیره‌شده از Excel فارسی گاهی UTF-8 نیستند (کدپیج ویندوز)؛ در صورت وجود کاراکتر نامعتبر، windows-1256 را امتحان کن
+    if (!text || text.indexOf('\uFFFD') !== -1) {
+      try {
+        const alt = new TextDecoder('windows-1256').decode(buffer);
+        if (alt && (alt.indexOf('\uFFFD') === -1 || text.indexOf('\uFFFD') !== -1)) text = alt;
+      } catch (e) { /* ignore */ }
+    }
+    return text;
+  }
+
+  function handleImportFile(file) {
+    if (!file) return;
+    const isExcel = isExcelFile(file);
+    const kind = isExcel ? 'اکسل' : 'CSV';
+    if (file.size > 8 * 1024 * 1024) { toast(`حجم فایل ${kind} بیش از حد مجاز (۸ مگابایت) است.`, 'error'); return; }
+    const reader = new FileReader();
+    if (isExcel) {
+      reader.onload = () => {
+        const read = readExcelWorkbook(reader.result, file.name || '');
+        if (read.error) { toast(read.error, 'error'); return; }
+        const result = parseProjectRows(read.rows, { source: 'اکسل' });
+        applyImportResult(result, 'اکسل', read.sheetName ? `برگه «${read.sheetName}»` : '');
+      };
+      reader.onerror = () => toast('خواندن فایل اکسل ناموفق بود.', 'error');
+      reader.readAsArrayBuffer(file);
+      return;
+    }
+    reader.onload = () => {
+      const text = decodeCsvBuffer(reader.result);
+      applyImportResult(parseProjectRows(parseCsvText(text), { source: 'CSV' }), 'CSV');
+    };
+    reader.onerror = () => toast('خواندن فایل CSV ناموفق بود.', 'error');
+    reader.readAsArrayBuffer(file);
+  }
+
+  // ردیف‌های قالب نمونه (مشترک بین قالب CSV و Excel)
+  function templateRows() {
     const gs = gSingular();
     const isoToJalaliSlash = (iso) => {
       try {
@@ -2911,10 +3038,35 @@
     const headers = ['عنوان فعالیت', gs, 'رشته کاری', 'پیمانکار', 'مسئول', 'تاریخ شروع برنامه‌ای', 'تاریخ پایان برنامه‌ای', 'تاریخ شروع واقعی', 'تاریخ پایان واقعی', 'پیشرفت برنامه‌ای', 'پیشرفت واقعی', 'وضعیت', 'توضیحات'];
     const rows = [
       headers,
-      ['فونداسیون و اسکلت بتنی', `${gs} نمونه ۱`, 'عمران', 'شرکت عمران آبان', 'امیر حسینی', isoToJalaliSlash(addDays(-30)), isoToJalaliSlash(addDays(20)), isoToJalaliSlash(addDays(-28)), '', '60', '45', 'در حال انجام', 'نمونه ردیف در حال انجام با تاریخ شمسی'],
-      ['نصب روشنایی و تابلوهای برق', `${gs} نمونه ۲`, 'برق', 'برق و صنعت پارس', 'رضا کریمی', isoToJalaliSlash(addDays(-60)), isoToJalaliSlash(addDays(-10)), isoToJalaliSlash(addDays(-58)), isoToJalaliSlash(addDays(-8)), '100', '100', 'تکمیل', 'نمونه ردیف تکمیل‌شده'],
-      ['تست و راه‌اندازی تجهیزات', `${gs} نمونه ۱`, 'پیش‌راه‌اندازی', '', 'حسین محمدنژاد', addDays(5), addDays(25), '', '', '0', '0', 'شروع‌نشده', 'نمونه با تاریخ میلادی'],
+      ['فونداسیون و اسکلت بتنی', `${gs} نمونه ۱`, 'عمران', 'شرکت عمران آبان', 'امیر حسینی', isoToJalaliSlash(addDays(-30)), isoToJalaliSlash(addDays(20)), isoToJalaliSlash(addDays(-28)), '', 60, 45, 'در حال انجام', 'نمونه ردیف در حال انجام با تاریخ شمسی'],
+      ['نصب روشنایی و تابلوهای برق', `${gs} نمونه ۲`, 'برق', 'برق و صنعت پارس', 'رضا کریمی', isoToJalaliSlash(addDays(-60)), isoToJalaliSlash(addDays(-10)), isoToJalaliSlash(addDays(-58)), isoToJalaliSlash(addDays(-8)), 100, 100, 'تکمیل', 'نمونه ردیف تکمیل‌شده'],
+      ['تست و راه‌اندازی تجهیزات', `${gs} نمونه ۱`, 'پیش‌راه‌اندازی', '', 'حسین محمدنژاد', addDays(5), addDays(25), '', '', 0, 0, 'شروع‌نشده', 'نمونه با تاریخ میلادی'],
     ];
+    return { headers, rows };
+  }
+
+  function exportExcelTemplate() {
+    const XLSX = window.XLSX;
+    if (!XLSX || !XLSX.utils || typeof XLSX.writeFile !== 'function') {
+      toast('کتابخانه اکسل بارگذاری نشده است؛ از «دانلود قالب CSV» استفاده کنید.', 'error');
+      return;
+    }
+    try {
+      const { rows } = templateRows();
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!cols'] = rows[0].map((h, i) => ({ wch: i === rows[0].length - 1 ? 38 : Math.max(14, String(h).length + 4) }));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'فعالیت‌ها');
+      XLSX.writeFile(wb, 'projectyar-template.xlsx');
+      toast('قالب Excel دانلود شد؛ نمونه‌ها را با فعالیت‌های واقعی جایگزین کنید و همان فایل را وارد نمایید.', 'success');
+    } catch (err) {
+      console.error(err);
+      toast('تهیه قالب Excel ناموفق بود.', 'error');
+    }
+  }
+
+  function exportCsvTemplate() {
+    const { rows } = templateRows();
     const escCell = (v) => {
       const s = String(v == null ? '' : v);
       return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -3023,6 +3175,7 @@
       row.remove();
     },
     'export-data': () => exportData(),
+    'export-excel-template': () => exportExcelTemplate(),
     'export-csv-template': () => exportCsvTemplate(),
     'reset-data': () => askResetData(),
     'clear-data': () => askClearData(),
@@ -3105,7 +3258,7 @@
     if (el.matches('#csv-file')) {
       const file = el.files && el.files[0];
       el.value = '';
-      if (file) handleCsvFile(file);
+      if (file) handleImportFile(file);
       return;
     }
     if (el.matches('[data-jalali-for]')) { updateJalaliHint(el); return; }

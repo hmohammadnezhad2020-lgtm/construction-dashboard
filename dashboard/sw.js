@@ -1,11 +1,12 @@
 /* پروژه‌یار — سرویس‌ور آفلاین (Service Worker)
    نسخه کش را با هر انتشار جدید تغییر دهید تا مرورگر فایل‌های تازه را دریافت کند. */
-const CACHE_VERSION = 'projectyar-v3.0.2';
+const CACHE_VERSION = 'projectyar-v3.1.0';
 const PRECACHE = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './vendor/xlsx.full.min.js',
   './manifest.json',
   './assets/fonts/Vazirmatn-Regular.woff2',
   './assets/fonts/Vazirmatn-Medium.woff2',
