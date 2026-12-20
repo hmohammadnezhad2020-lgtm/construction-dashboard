@@ -11,7 +11,7 @@
      ======================================================================== */
   const STORAGE_KEY = 'py-data-v3';
   const THEME_KEY = 'py-theme';
-  const APP_VERSION = '3.1.0';
+  const APP_VERSION = '3.2.0';
   const DATA_VERSION = 3;
 
   const PROJECT_STATUSES = [
@@ -106,6 +106,9 @@
     inbox: '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
     calendar: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
     chevronLeft: '<path d="m15 18-6-6 6-6"/>',
+    chevronDown: '<path d="m6 9 6 6 6-6"/>',
+    arrowLeft: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+    arrowRight: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
     gantt: '<rect x="3" y="4" width="8" height="4" rx="1"/><rect x="10" y="10" width="11" height="4" rx="1"/><rect x="6" y="16" width="9" height="4" rx="1"/>',
     hardHat: '<path d="M2 18a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v2z"/><path d="M10 10V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5"/><path d="M4 15v-3a6 6 0 0 1 6-6"/><path d="M14 6a6 6 0 0 1 6 6v3"/>',
     building: '<rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/>',
@@ -390,7 +393,7 @@
       T('t27', 'p5', 'نصب و تنظیم آسانسور برج A', 'doing', 'high', 'حسین محمدنژاد', d(-2), [['تحویل قطعات به کارگاه', true], ['نصب ریل و کابین', false], ['تست ایمنی و تنظیم', false]]),
     ];
 
-    return { version: DATA_VERSION, settings, franchises, projects, tasks };
+    return { version: DATA_VERSION, settings, franchises, disciplines: DISCIPLINES.map((d) => ({ ...d })), projects, tasks };
   }
 
   const str = (v, d = '') => (typeof v === 'string' ? v : (v == null ? d : String(v)));
@@ -435,6 +438,19 @@
 
     const groupLabel = normalizeGroupLabel(src.settings && src.settings.groupLabel);
 
+    // رشته‌های کاری: هفت رشته‌ی پیش‌فرض + رشته‌های سفارشی ساخته‌شده در واردسازی/ویرایش
+    const disciplines = DISCIPLINES.map((d) => ({ ...d }));
+    const seenDisciplineIds = new Set(disciplines.map((d) => d.id));
+    (Array.isArray(src.disciplines) ? src.disciplines : []).forEach((d) => {
+      if (!d || typeof d !== 'object') return;
+      const id = str(d.id).trim().slice(0, 40);
+      const label = str(d.label).trim().slice(0, 60);
+      if (!id || !label || seenDisciplineIds.has(id)) return;
+      seenDisciplineIds.add(id);
+      disciplines.push({ id, label, color: validColor(d.color) });
+    });
+    const disciplineMap = Object.fromEntries(disciplines.map((d) => [d.id, d]));
+
     const franchises = src.franchises
       .filter((f) => f && typeof f === 'object' && f.id)
       .map((f, i) => ({
@@ -471,7 +487,7 @@
           id: String(p.id),
           title: str(p.title, 'فعالیت بدون عنوان').slice(0, 160) || 'فعالیت بدون عنوان',
           franchiseId: fid,
-          discipline: DISCIPLINE_MAP[p.discipline] ? p.discipline : 'civil',
+          discipline: disciplineMap[p.discipline] ? p.discipline : 'civil',
           contractor: str(p.contractor, '').slice(0, 120),
           manager: str(p.manager, '').slice(0, 100),
           plannedStart,
@@ -517,7 +533,7 @@
       })
       .filter(Boolean);
 
-    return { version: DATA_VERSION, settings: { groupLabel }, franchises, projects, tasks };
+    return { version: DATA_VERSION, settings: { groupLabel }, franchises, disciplines, projects, tasks };
   }
 
   let storageOk = true;
@@ -583,7 +599,14 @@
   const franchiseProjects = (fid) => state.projects.filter((p) => p.franchiseId === fid);
   const projectTasks = (pid) => state.tasks.filter((t) => t.projectId === pid);
   const projectName = (p) => (p ? p.title : 'بدون فعالیت');
-  const disciplineLabel = (id) => (DISCIPLINE_MAP[id] || DISCIPLINES[0]).label;
+  function disciplineList() {
+    return state && Array.isArray(state.disciplines) && state.disciplines.length ? state.disciplines : DISCIPLINES;
+  }
+  function disciplineOf(id) {
+    const list = disciplineList();
+    return list.find((d) => d.id === id) || list[0] || DISCIPLINES[0];
+  }
+  const disciplineLabel = (id) => disciplineOf(id).label;
 
   function allContractors() {
     const set = new Set();
@@ -637,7 +660,7 @@
     };
   }
   function disciplineStats() {
-    return DISCIPLINES.map((d) => {
+    return disciplineList().map((d) => {
       const list = state.projects.filter((p) => p.discipline === d.id);
       const delayed = list.filter(isDelayed).length;
       const avgActual = list.length ? Math.round(average(list, 'actualProgress')) : 0;
@@ -669,7 +692,7 @@
     return `<span class="branch-chip" style="--bc:${esc(f.color)}"><span class="dot"></span>${esc(f.name)}</span>`;
   }
   function disciplineChip(id) {
-    const d = DISCIPLINE_MAP[id] || DISCIPLINES[0];
+    const d = disciplineOf(id);
     return `<span class="disc-chip" style="--dc:${esc(d.color)}"><span class="dot"></span>${esc(d.label)}</span>`;
   }
   function checklistProgress(t) {
@@ -1334,7 +1357,7 @@
     const gs = gSingular();
     const gp = gPlural();
     const groupOpts = [{ value: 'all', label: `همه ${gp}` }, ...state.franchises.map((x) => ({ value: x.id, label: x.name }))];
-    const discOpts = [{ value: 'all', label: 'همه رشته‌های کاری' }, ...DISCIPLINES.map((d) => ({ value: d.id, label: d.label }))];
+    const discOpts = [{ value: 'all', label: 'همه رشته‌های کاری' }, ...disciplineList().map((d) => ({ value: d.id, label: d.label }))];
     const contractorOpts = [{ value: 'all', label: 'همه پیمانکاران' }, ...allContractors().map((c) => ({ value: c, label: c }))];
     if (f.contractor !== 'all' && !contractorOpts.some((o) => o.value === f.contractor)) contractorOpts.push({ value: f.contractor, label: f.contractor });
     const statusOpts = [{ value: 'all', label: 'همه وضعیت‌ها' }, ...PROJECT_STATUSES.map((s) => ({ value: s.id, label: s.label }))];
@@ -1352,7 +1375,7 @@
 
   function projectCard(p) {
     const f = getFranchise(p.franchiseId);
-    const d = DISCIPLINE_MAP[p.discipline] || DISCIPLINES[0];
+    const d = disciplineOf(p.discipline);
     const st = PROJECT_STATUS_MAP[p.status] || PROJECT_STATUS_MAP.notstarted;
     const delayed = isDelayed(p);
     const dev = projectDeviation(p);
@@ -1507,7 +1530,7 @@
 
     const rows = list.map((p) => {
       const f = getFranchise(p.franchiseId);
-      const d = DISCIPLINE_MAP[p.discipline] || DISCIPLINES[0];
+      const d = disciplineOf(p.discipline);
       const st = PROJECT_STATUS_MAP[p.status] || PROJECT_STATUS_MAP.notstarted;
       const delayed = isDelayed(p);
       const hasPlanned = validDateStr(p.plannedStart) && validDateStr(p.plannedEnd);
@@ -1617,7 +1640,7 @@
             <span class="badge no-dot b-${ts.badge}">${ts.label}</span>
           </div>
           <div class="tc-meta">
-            ${p ? `<span class="proj-chip"><i class="dot" style="background:${esc(p ? (DISCIPLINE_MAP[p.discipline] || DISCIPLINES[0]).color : '#94a3b8')}"></i><span>${esc(p.title)}</span></span>` : ''}
+            ${p ? `<span class="proj-chip"><i class="dot" style="background:${esc(p ? disciplineOf(p.discipline).color : '#94a3b8')}"></i><span>${esc(p.title)}</span></span>` : ''}
             ${f ? branchChip(f) : ''}
             ${t.assignee ? `<span class="assignee-cell">${avatar(t.assignee, 'sm')}${esc(t.assignee)}</span>` : '<span>بدون مسئول</span>'}
             ${t.dueDate ? `<span class="due-pill ${overdue ? 'is-overdue' : ''}">${icon('clock', 12)}${formatJalali(t.dueDate, { short: true })}${overdue ? ` • ${faNum(diffDays(t.dueDate, todayISO()))} روز تأخیر` : ''}</span>` : ''}
@@ -1694,6 +1717,7 @@
       : 'برای نصب، از منوی مرورگر گزینه «Install app» یا «افزودن به صفحه اصلی» را انتخاب کنید. در حالت آفلاین می‌توانید فایل index.html را نیز مستقیم باز کنید.';
     const totalChecklist = state.tasks.reduce((acc, t) => acc + t.checklist.length, 0);
     const activePreset = GROUP_LABEL_PRESETS.find((p) => p.singular === gl.singular && p.plural === gl.plural) || null;
+    const autoBackup = readAutoBackupInfo();
 
     const presetsHtml = GROUP_LABEL_PRESETS.map((p) => {
       const active = activePreset && activePreset.singular === p.singular && activePreset.plural === p.plural;
@@ -1709,7 +1733,7 @@
     ].map((c) => `<span class="chip">${esc(c)}</span>`).join('');
 
     return `<div class="section-head">
-        <div><h2>${icon('settings', 18)} تنظیمات و داده‌ها</h2><p>نام گروه‌بندی، ظاهر، پشتیبان‌گیری JSON، واردسازی CSV و نصب آفلاین</p></div>
+        <div><h2>${icon('settings', 18)} تنظیمات و داده‌ها</h2><p>نام گروه‌بندی، ظاهر، پشتیبان‌گیری JSON، واردسازی هوشمند Excel و CSV و نصب آفلاین</p></div>
       </div>
       <div class="settings-grid">
       <section class="card card-pad settings-card settings-wide" id="group-label-card">
@@ -1790,10 +1814,16 @@
         </div>
         <div class="csv-hint">
           <strong>${icon('fileSpreadsheet', 16)} راهنمای واردسازی Excel و CSV</strong>
-          <p>فایل <b>Excel</b> (پسوند xlsx، xls، xlsm یا xlsb) یا فایل <b>CSV</b> ذخیره‌شده از Excel را انتخاب کنید. در فایل اکسل، اولین برگه‌ی دارای داده خوانده می‌شود و سطر اول باید عنوان ستون‌ها باشد. در CSV جداکننده‌ی کاما (,) یا نقطه‌ویرگول (;) یا Tab پشتیبانی می‌شود. تاریخ‌ها می‌توانند شمسی (1405/01/01)، میلادی (2026-03-21) یا تاریخ واقعی اکسل باشند و وضعیت‌ها یکی از «شروع‌نشده»، «در حال انجام»، «تکمیل» یا «متوقف» ثبت شوند.</p>
+          <p>فایل <b>Excel</b> (پسوند xlsx، xls، xlsm یا xlsb) یا فایل <b>CSV</b> ذخیره‌شده از Excel را انتخاب کنید. <b>ویزارد واردسازی</b> باز می‌شود: اگر فایل چند برگه دارد برگه‌ی جدول فعالیت‌ها را انتخاب می‌کنید، سطر عنوان ستون‌ها را تعیین می‌کنید و ستون‌های فایل را به فیلدهای داشبورد نگاشت می‌کنید (فقط «عنوان فعالیت» اجباری است). پیش از ورود، پیش‌نمایش ۵ ردیف اول و فهرست خطاها را می‌بینید و بین «افزودن به داده‌های فعلی» و «جایگزینی همه‌ی فعالیت‌ها» انتخاب می‌کنید. اگر عنوان ستون‌های فایل دقیقاً مطابق همین قالب باشد، بدون ویزارد مستقیم به پیش‌نمایش می‌روید.</p>
+          <p>ستون‌های ناشناخته را در مرحله‌ی تطبیق روی «نادیده بگیر» بگذارید؛ نگاشت ستون‌ها برای فایل‌های بعدی با همان عنوان‌ها خودکار ذخیره و اعمال می‌شود. تاریخ‌ها می‌توانند شمسی (1405/01/01)، میلادی (2026-03-21) یا تاریخ واقعی اکسل باشند، درصدها بین ۰ تا ۱۰۰ پذیرفته می‌شوند و وضعیت‌ها یکی از «شروع‌نشده»، «در حال انجام»، «تکمیل» یا «متوقف» ثبت شوند.</p>
           <div class="csv-cols">${csvCols}</div>
-          <p class="muted">ردیف‌های بدون «عنوان فعالیت» نادیده گرفته می‌شوند؛ ${esc(gp)} جدید به‌صورت خودکار ساخته می‌شوند و فعالیت‌های معتبر به داده‌های فعلی اضافه می‌گردند.</p>
+          <p class="muted">ردیف‌های دارای خطا (عنوان خالی، تاریخ نامعتبر، درصد خارج از بازه یا نامعتبر) در پیش‌نمایش گزارش و وارد نمی‌شوند. ${esc(gp)}، رشته‌های کاری و پیمانکاران جدید موجود در فایل خودکار شناسایی و ساخته می‌شوند. پیش از «جایگزینی همه‌ی فعالیت‌ها»، پشتیبان JSON داده‌های فعلی به‌صورت خودکار در حافظه‌ی مرورگر ذخیره می‌شود.</p>
         </div>
+        ${autoBackup ? `<div class="auto-backup-note">
+          ${icon('database', 16)}
+          <span>پشتیبان خودکار پیش از آخرین «جایگزینی همه‌ی فعالیت‌ها»${autoBackup.savedAt ? ` (${esc(relativeTime(autoBackup.savedAt))})` : ''} با ${faNum(autoBackup.projects)} فعالیت در حافظه‌ی مرورگر موجود است.</span>
+          <button type="button" class="btn btn-ghost btn-sm" data-action="restore-auto-backup">${icon('upload', 15)} بازیابی این پشتیبان</button>
+        </div>` : ''}
         <p class="muted" style="font-size:11.5px">آخرین ذخیره‌سازی: ${lastSavedText}${storageOk ? '' : ' • ذخیره‌سازی محلی در دسترس نیست'}</p>
       </section>
 
@@ -1823,8 +1853,9 @@
   function openModal(html, opts = {}) {
     const root = $('#modal-root');
     if (!root.querySelector('.modal-backdrop')) lastFocused = document.activeElement;
+    const sizeClass = opts.small ? 'modal-sm' : (opts.wide ? 'modal-lg' : '');
     root.innerHTML = `<div class="modal-backdrop" data-modal-backdrop>
-      <div class="modal ${opts.small ? 'modal-sm' : ''}" role="dialog" aria-modal="true" aria-label="${esc(opts.label || 'پنجره گفتگو')}">${html}</div>
+      <div class="modal ${sizeClass}" role="dialog" aria-modal="true" aria-label="${esc(opts.label || 'پنجره گفتگو')}">${html}</div>
     </div>`;
     document.body.classList.add('modal-open');
     hydrateIcons(root);
@@ -1840,6 +1871,7 @@
     if (!root.innerHTML) return;
     root.innerHTML = '';
     document.body.classList.remove('modal-open');
+    importWiz = null;
     if (modalKeyHandler) { document.removeEventListener('keydown', modalKeyHandler, true); modalKeyHandler = null; }
     if (lastFocused && typeof lastFocused.focus === 'function' && document.contains(lastFocused)) {
       try { lastFocused.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
@@ -2023,7 +2055,7 @@
             <div class="field">
               <label for="pf-discipline">رشته‌ی کاری <span class="req">*</span></label>
               <select class="input" id="pf-discipline" name="discipline" required>
-                ${DISCIPLINES.map((d) => `<option value="${d.id}" ${d.id === p.discipline ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}
+                ${disciplineList().map((d) => `<option value="${esc(d.id)}" ${d.id === p.discipline ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}
               </select>
             </div>
             <div class="field">
@@ -2164,7 +2196,7 @@
     const data = {
       title: title.slice(0, 160),
       franchiseId,
-      discipline: DISCIPLINE_MAP[fd.get('discipline')] ? String(fd.get('discipline')) : 'civil',
+      discipline: disciplineList().some((d) => d.id === String(fd.get('discipline'))) ? String(fd.get('discipline')) : 'civil',
       contractor: String(fd.get('contractor') || '').trim().slice(0, 120),
       manager: String(fd.get('manager') || '').trim().slice(0, 100),
       plannedStart,
@@ -2560,7 +2592,7 @@
       confirmLabel: 'حذف همه داده‌ها',
       iconName: 'trash',
       onConfirm: () => {
-        state = { version: DATA_VERSION, settings: { groupLabel: { ...groupLabel() } }, franchises: [], projects: [], tasks: [] };
+        state = { version: DATA_VERSION, settings: { groupLabel: { ...groupLabel() } }, franchises: [], disciplines: DISCIPLINES.map((d) => ({ ...d })), projects: [], tasks: [] };
         ui.projectFilters = freshProjectFilters();
         ui.taskFilters = freshTaskFilters();
         save();
@@ -2573,21 +2605,47 @@
   /* ========================================================================
      ۱۶) واردسازی Excel و CSV، قالب‌های نمونه و خروجی
      ======================================================================== */
+  const IMPORT_MAPPINGS_KEY = 'py-import-mappings-v1';
+  const AUTO_BACKUP_KEY = 'py-auto-backup-before-replace';
+
+  // فیلدهای داشبورد برای تطبیق ستون‌ها؛ تنها «عنوان فعالیت» اجباری است
+  const IMPORT_FIELDS = [
+    { id: 'title', label: 'عنوان فعالیت', required: true },
+    { id: 'group', label: 'واحد / گروه' },
+    { id: 'discipline', label: 'رشته‌ی کاری' },
+    { id: 'contractor', label: 'پیمانکار' },
+    { id: 'manager', label: 'مسئول' },
+    { id: 'plannedStart', label: 'شروع برنامه‌ای' },
+    { id: 'plannedEnd', label: 'پایان برنامه‌ای' },
+    { id: 'actualStart', label: 'شروع واقعی' },
+    { id: 'actualEnd', label: 'پایان واقعی' },
+    { id: 'plannedProgress', label: 'درصد برنامه‌ای' },
+    { id: 'actualProgress', label: 'درصد واقعی' },
+    { id: 'status', label: 'وضعیت' },
+    { id: 'description', label: 'توضیحات' },
+  ];
+  const IMPORT_FIELD_IDS = IMPORT_FIELDS.map((f) => f.id);
+  function importFieldLabel(id) {
+    if (id === 'group') return `${gSingular()} / گروه`;
+    const f = IMPORT_FIELDS.find((x) => x.id === id);
+    return f ? f.label : '';
+  }
+
   const CSV_HEADER_ALIASES = {
-    title: ['عنوان فعالیت', 'عنوان', 'فعالیت', 'نام فعالیت', 'title', 'activity', 'activity title', 'name', 'task'],
-    discipline: ['رشته کاری', 'رشته', 'رشته تخصصی', 'دیسیپلین', 'تخصص', 'discipline', 'trade'],
-    contractor: ['پیمانکار', 'پیمانکار مجری', 'شرکت', 'شرکت پیمانکار', 'contractor', 'vendor'],
-    manager: ['مسئول', 'مسئول فعالیت', 'ناظر', 'مدیر', 'مدیر فعالیت', 'manager', 'owner', 'supervisor'],
-    plannedStart: ['تاریخ شروع برنامه ای', 'شروع برنامه ای', 'شروع برنامه', 'تاریخ شروع برنامه', 'planned start', 'planned start date', 'plan start', 'start date', 'start'],
-    plannedEnd: ['تاریخ پایان برنامه ای', 'پایان برنامه ای', 'پایان برنامه', 'تاریخ پایان برنامه', 'planned end', 'planned end date', 'plan end', 'end date', 'end', 'finish date'],
-    actualStart: ['تاریخ شروع واقعی', 'شروع واقعی', 'actual start', 'actual start date', 'real start'],
-    actualEnd: ['تاریخ پایان واقعی', 'پایان واقعی', 'actual end', 'actual end date', 'actual finish', 'real end'],
-    plannedProgress: ['پیشرفت برنامه ای', 'درصد پیشرفت برنامه ای', 'درصد برنامه ای', 'پیشرفت برنامه', 'planned progress', 'planned percent', 'planned'],
-    actualProgress: ['پیشرفت واقعی', 'درصد پیشرفت واقعی', 'درصد پیشرفت', 'درصد واقعی', 'پیشرفت', 'actual progress', 'actual percent', 'progress', 'actual', 'percent'],
-    status: ['وضعیت', 'وضعیت فعالیت', 'status', 'state'],
-    description: ['توضیحات', 'توضیح', 'شرح', 'شرح فعالیت', 'description', 'desc', 'notes', 'note'],
+    title: ['عنوان فعالیت', 'عنوان', 'فعالیت', 'نام فعالیت', 'شرح فعالیت', 'شرح کار', 'شرح عملیات', 'title', 'activity', 'activity title', 'activity name', 'activity description', 'task', 'task name'],
+    discipline: ['رشته کاری', 'رشته', 'رشته تخصصی', 'رشته اجرایی', 'دیسیپلین', 'تخصص', 'گرایش', 'discipline', 'trade', 'specialty'],
+    contractor: ['پیمانکار', 'پیمانکار مجری', 'پیمانکار اجرایی', 'شرکت', 'شرکت پیمانکار', 'contractor', 'vendor', 'subcontractor', 'company'],
+    manager: ['مسئول', 'مسوول', 'مسئول فعالیت', 'مسئول کار', 'مسوول کار', 'ناظر', 'مدیر', 'مدیر فعالیت', 'سرپرست', 'manager', 'owner', 'supervisor', 'responsible', 'assignee'],
+    plannedStart: ['تاریخ شروع برنامه ای', 'شروع برنامه ای', 'شروع برنامه', 'تاریخ شروع برنامه', 'تاریخ شروع برنامه ریزی شده', 'شروع برنامه ریزی شده', 'تاریخ شروع', 'planned start', 'planned start date', 'plan start', 'plan start date', 'start date', 'start', 'program start'],
+    plannedEnd: ['تاریخ پایان برنامه ای', 'پایان برنامه ای', 'پایان برنامه', 'تاریخ پایان برنامه', 'تاریخ پایان برنامه ریزی شده', 'پایان برنامه ریزی شده', 'تاریخ اتمام برنامه ای', 'تاریخ پایان', 'planned end', 'planned end date', 'plan end', 'plan end date', 'end date', 'finish date', 'planned finish', 'end'],
+    actualStart: ['تاریخ شروع واقعی', 'شروع واقعی', 'شروع اجرایی', 'تاریخ شروع اجرایی', 'شروع فعلی', 'actual start', 'actual start date', 'real start'],
+    actualEnd: ['تاریخ پایان واقعی', 'پایان واقعی', 'پایان اجرایی', 'تاریخ پایان اجرایی', 'پایان فعلی', 'actual end', 'actual end date', 'actual finish', 'actual finish date', 'real end', 'real finish'],
+    plannedProgress: ['پیشرفت برنامه ای', 'درصد پیشرفت برنامه ای', 'درصد برنامه ای', 'پیشرفت برنامه', 'درصد پیشرفت برنامه', 'پیشرفت برنامه ریزی شده', 'planned progress', 'planned percent', 'planned progress percent', 'planned', 'plan progress'],
+    actualProgress: ['پیشرفت واقعی', 'درصد پیشرفت واقعی', 'درصد پیشرفت', 'درصد واقعی', 'درصد انجام', 'میزان پیشرفت', 'پیشرفت فعلی', 'پیشرفت', 'actual progress', 'actual percent', 'actual progress percent', 'progress', 'percent complete', 'percent', 'actual', 'complete'],
+    status: ['وضعیت', 'وضعیت فعالیت', 'وضعیت اجرا', 'status', 'state'],
+    description: ['توضیحات', 'توضیح', 'شرح', 'ملاحظات', 'یادداشت', 'description', 'desc', 'notes', 'note', 'comment', 'comments', 'remarks'],
   };
-  const CSV_GROUP_ALIASES = ['واحد', 'واحدها', 'گروه', 'گروه بندی', 'ناحیه', 'نواحی', 'بلوک', 'فاز', 'رشته', 'رشته ها', 'پیمانکار', 'پیمانکاران', 'unit', 'units', 'group', 'groups', 'zone', 'block', 'building'];
+  const CSV_GROUP_ALIASES = ['واحد', 'واحدها', 'واحدها', 'گروه', 'گروه بندی', 'گروه ها', 'ناحیه', 'نواحی', 'بلوک', 'فاز', 'برج', 'تاور', 'رشته', 'رشته ها', 'پیمانکار', 'پیمانکاران', 'unit', 'units', 'group', 'groups', 'zone', 'zones', 'block', 'blocks', 'building', 'buildings', 'tower', 'towers', 'phase', 'phases'];
   const CSV_STATUS_ALIASES = {
     notstarted: ['شروع نشده', 'شروعنشده', 'بدون شروع', 'notstarted', 'not started', 'pending', 'new', 'todo'],
     active: ['در حال انجام', 'درحال انجام', 'در حال اجرا', 'در دست انجام', 'در دست اجرا', 'جاری', 'فعال', 'active', 'in progress', 'inprogress', 'doing', 'ongoing'],
@@ -2603,12 +2661,16 @@
     painting: ['رنگ و عایق', 'رنگ', 'عایق', 'رنگ آمیزی', 'رنگکاری', 'painting', 'insulation', 'coating', 'paint'],
     precommissioning: ['پیش راه اندازی', 'پیشراه اندازی', 'راه اندازی', 'کمیسیونینگ', 'precommissioning', 'pre commissioning', 'commissioning', 'startup'],
   };
-  // کلید مقایسه: تبدیل حروف عربی، حذف نیم‌فاصله/فاصله و علائم رایج
-  const csvKey = (v) => normalizeFaText(String(v == null ? '' : v)).replace(/[\s*:：()（）_\-–—.]+/g, '');
+  // کلید مقایسه: تبدیل حروف عربی، حذف نیم‌فاصله/فاصله و علائم رایج (از جمله ٪ و % و /)
+  const csvKey = (v) => normalizeFaText(String(v == null ? '' : v)).replace(/[\s*:：()（）_\-–—.%٪/\\]+/g, '');
+  // اولین نام مستعار برنده است؛ مثلاً «شرح فعالیت» ← عنوان فعالیت ولی «شرح» ← توضیحات
   const CSV_ALIAS_LOOKUP = (() => {
     const out = {};
     Object.keys(CSV_HEADER_ALIASES).forEach((field) => {
-      CSV_HEADER_ALIASES[field].forEach((a) => { out[csvKey(a)] = field; });
+      CSV_HEADER_ALIASES[field].forEach((a) => {
+        const k = csvKey(a);
+        if (k && !Object.prototype.hasOwnProperty.call(out, k)) out[k] = field;
+      });
     });
     return out;
   })();
@@ -2627,6 +2689,37 @@
     });
     return out;
   })();
+
+  // تشخیص خودکار فقط با نام‌های مستعار دقیق (برای تشخیص «مطابق قالب»)
+  function autoMapHeaderStrict(raw) {
+    const key = csvKey(raw);
+    if (!key) return null;
+    if (Object.prototype.hasOwnProperty.call(CSV_ALIAS_LOOKUP, key)) return CSV_ALIAS_LOOKUP[key];
+    if (CSV_GROUP_KEYS.indexOf(key) !== -1) return 'group';
+    return null;
+  }
+  // تشخیص خودکار با نام مستعار + الگوهای رایج («% پیشرفت»، «Activity»، «شرح فعالیت» و…)
+  function autoMapHeader(raw) {
+    const strict = autoMapHeaderStrict(raw);
+    if (strict) return strict;
+    const key = csvKey(raw);
+    if (!key) return null;
+    const groupKeys = [csvKey(gSingular()), csvKey(gPlural())].concat(CSV_GROUP_KEYS);
+    if (groupKeys.indexOf(key) !== -1) return 'group';
+    const has = (re) => re.test(key);
+    if (has(/کد|شماره|ردیف|code|^id$|^no$/)) return null;
+    if (has(/پیشرفت|progress|percent|درصد/)) return has(/برنامه|plan/) ? 'plannedProgress' : 'actualProgress';
+    if (has(/شروع|start|begin/)) return has(/واقع|actual|real|اجرا/) ? 'actualStart' : 'plannedStart';
+    if (has(/پایان|اتمام|خاتمه|end|finish/)) return has(/واقع|actual|real|اجرا/) ? 'actualEnd' : 'plannedEnd';
+    if (has(/وضعیت|status|state/)) return 'status';
+    if (has(/پیمانکار|contractor|vendor/)) return 'contractor';
+    if (has(/مسئول|مسوول|ناظر|مدیر|supervisor|manager|owner|responsible|assignee/)) return 'manager';
+    if (has(/رشته|تخصص|discipline|trade/)) return 'discipline';
+    if (has(/توضیح|ملاحظات|یادداشت|description|desc|note|comment/)) return 'description';
+    if (has(/عنوان|فعالیت|activity|task/)) return 'title';
+    if (has(/واحد|گروه|ناحیه|بلوک|فاز|برج|unit|group|zone|block|phase|tower/)) return 'group';
+    return null;
+  }
 
   function detectCsvDelimiter(text) {
     const firstLine = String(text || '').split(/\r?\n/).find((l) => l.trim()) || '';
@@ -2654,7 +2747,7 @@
     const pushRow = () => {
       row.push(field);
       field = '';
-      if (row.some((c) => String(c).trim() !== '')) rows.push(row);
+      rows.push(row); // سطرهای خالی هم نگه داشته می‌شوند تا شماره‌ی سطرها با فایل اصلی یکی باشد
       row = [];
     };
     for (let i = 0; i < src.length; i++) {
@@ -2721,11 +2814,20 @@
     return null;
   }
 
-  function parseImportPercent(raw) {
-    const s = enDigits(String(raw == null ? '' : raw)).replace(/[٪%]/g, '').replace(/٫/g, '.').replace(/,/g, '').trim();
+  // درصد: مقدار دقیق با تشخیص خارج از بازه (۰ تا ۱۰۰) و مقدار نامعتبر
+  function parseImportPercentCheck(raw) {
+    const original = String(raw == null ? '' : raw).trim();
+    if (!original) return { ok: true, value: 0, empty: true };
+    const s = enDigits(original).replace(/[٪%]/g, '').replace(/٫/g, '.').replace(/,/g, '').trim();
+    if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(s)) return { ok: false, invalid: true };
     const n = parseFloat(s);
-    if (!Number.isFinite(n)) return 0;
-    return clamp(Math.round(n), 0, 100);
+    if (!Number.isFinite(n)) return { ok: false, invalid: true };
+    if (n < 0 || n > 100) return { ok: false, outOfRange: true };
+    return { ok: true, value: Math.round(n) };
+  }
+  function parseImportPercent(raw) {
+    const r = parseImportPercentCheck(raw);
+    return r.ok ? r.value : 0;
   }
 
   function mapImportStatus(raw) {
@@ -2734,10 +2836,11 @@
     return CSV_STATUS_LOOKUP[key] || null;
   }
 
-  function mapImportDiscipline(raw) {
+  // تشخیص رشته‌ی کاری شناخته‌شده (نام مستعار/الگو)؛ در صورت نبود تطابق null برمی‌گرداند تا رشته‌ی جدید ساخته شود
+  function matchImportDiscipline(raw) {
     const text = normalizeFaText(String(raw == null ? '' : raw));
     const key = csvKey(raw);
-    if (!key) return 'civil';
+    if (!key) return null;
     if (CSV_DISCIPLINE_LOOKUP[key]) return CSV_DISCIPLINE_LOOKUP[key];
     if (key.includes('پیش') || key.includes('راهاندازی') || key.includes('راه اندازی') || key.includes('کمیسیون') || key.includes('commissioning') || key.includes('startup')) return 'precommissioning';
     if (key.includes('ابزار') || key.includes('instrument') || key.includes('bms') || key.includes('کنترل')) return 'instrumentation';
@@ -2746,55 +2849,126 @@
     if (key.includes('مکانیک') || key.includes('تهویه') || key.includes('mech') || key.includes('hvac')) return 'mechanical';
     if (key.includes('برق') || key.includes('الکتر') || key.includes('electr')) return 'electrical';
     if (key.includes('عمران') || key.includes('ساز') || key.includes('ساختمان') || key.includes('civil') || key.includes('سیویل') || text.includes('سازه')) return 'civil';
-    return 'civil';
+    return null;
+  }
+  function mapImportDiscipline(raw) {
+    return matchImportDiscipline(raw) || 'civil';
+  }
+  function importHashKey(s) {
+    let h = 5381;
+    for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+    return h.toString(36);
   }
 
+  // تجزیه‌ی ردیف‌ها به فعالیت‌ها
+  // opts: { headerRow?: number, mapping?: Array<string|null>, source?: 'CSV'|'اکسل' }
   function parseProjectRows(rows, opts = {}) {
     const source = opts.source || 'CSV';
+    const headerIdx = Number.isInteger(opts.headerRow) ? opts.headerRow : 0;
+    if (!Array.isArray(rows) || !rows.length) return { error: `فایل ${source} خالی است.` };
+    if (headerIdx < 0 || headerIdx >= rows.length) return { error: `سطر عنوان ستون‌ها (سطر ${faNum(headerIdx + 1)}) در فایل ${source} وجود ندارد.` };
+    let mapping = Array.isArray(opts.mapping) ? opts.mapping : null;
+    if (!mapping) mapping = (rows[headerIdx] || []).map((h) => autoMapHeader(h));
+    return parseProjectsWithMapping(rows, headerIdx, mapping, { source });
+  }
+
+  function parseProjectsWithMapping(rows, headerIdx, mapping, opts = {}) {
+    const source = opts.source || 'CSV';
     const gs = gSingular();
-    if (!rows || rows.length < 2) return { error: `فایل ${source} باید یک سطر عنوان ستون‌ها و حداقل یک سطر داده داشته باشد.` };
-    const header = rows[0].map(csvKey);
-    const groupKeySet = new Set([csvKey(gs), csvKey(gPlural()), ...CSV_GROUP_KEYS]);
     const col = {};
-    header.forEach((h, idx) => {
-      if (!h) return;
-      const field = CSV_ALIAS_LOOKUP[h] || (groupKeySet.has(h) ? 'group' : null);
-      if (field && col[field] === undefined) col[field] = idx;
+    (mapping || []).forEach((field, idx) => {
+      if (field && IMPORT_FIELD_IDS.indexOf(field) !== -1 && col[field] === undefined) col[field] = idx;
     });
     if (col.title === undefined) {
-      return { error: `ستون «عنوان فعالیت» در سطر اول فایل ${source} پیدا نشد؛ عنوان ستون‌ها را مطابق قالب نمونه وارد کنید.` };
+      return { error: `ستون «عنوان فعالیت» در فایل ${source} مشخص نشده است؛ در مرحله‌ی تطبیق ستون‌ها آن را انتخاب کنید.` };
+    }
+    if (rows.length <= headerIdx + 1) {
+      return { error: `فایل ${source} پس از سطر عنوان، سطر داده‌ای ندارد.` };
     }
     const getVal = (row, field) => {
       const i = col[field];
-      return i === undefined ? '' : String(row[i] == null ? '' : row[i]).trim();
+      return i === undefined ? '' : String(row && row[i] != null ? row[i] : '').trim();
     };
 
+    /* گروه‌ها: تطبیق با گروه‌های موجود (نام یا کد) و ساخت خودکار گروه‌های جدید */
     const existingByKey = new Map();
     state.franchises.forEach((f) => {
       existingByKey.set(normalizeFaText(f.name), f);
       if (f.code) existingByKey.set('code:' + normalizeFaText(f.code), f);
     });
     const newGroups = [];
-    const projects = [];
-    let skipped = 0;
-    const skipReasons = [];
 
-    rows.slice(1).forEach((row, ri) => {
-      const rowNo = ri + 2;
-      if (!row.some((c) => String(c || '').trim())) return;
-      const title = getVal(row, 'title').replace(/\s+/g, ' ').trim().slice(0, 160);
-      if (!title) {
-        skipped += 1;
-        skipReasons.push(`سطر ${faNum(rowNo)}: عنوان فعالیت خالی است`);
-        return;
+    /* رشته‌ها: رشته‌های پیش‌فرض + رشته‌های سفارشی؛ رشته‌های ناشناخته‌ی فایل خودکار ساخته می‌شوند */
+    const baseDisciplines = disciplineList().map((d) => ({ ...d }));
+    const newDisciplines = [];
+    const allDisciplinesNow = () => baseDisciplines.concat(newDisciplines);
+    const resolveDiscipline = (raw) => {
+      const text = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim().slice(0, 60);
+      const fallback = baseDisciplines.find((d) => d.id === 'civil') || baseDisciplines[0] || DISCIPLINES[0];
+      if (!text) return { d: fallback, created: null };
+      const key = csvKey(text);
+      let found = allDisciplinesNow().find((d) => csvKey(d.id) === key || csvKey(d.label) === key) || null;
+      if (!found) {
+        const aliasId = matchImportDiscipline(text);
+        if (aliasId) found = allDisciplinesNow().find((d) => d.id === aliasId) || null;
       }
-      const ps = parseImportDate(getVal(row, 'plannedStart'));
-      const pe = parseImportDate(getVal(row, 'plannedEnd'));
-      const as = parseImportDate(getVal(row, 'actualStart'));
-      const ae = parseImportDate(getVal(row, 'actualEnd'));
-      if (ps === null || pe === null || as === null || ae === null) {
-        skipped += 1;
-        skipReasons.push(`سطر ${faNum(rowNo)}: قالب تاریخ نامعتبر است`);
+      if (found) return { d: found, created: null };
+      let id = 'd-' + importHashKey(key);
+      let n = 2;
+      while (allDisciplinesNow().some((d) => d.id === id)) id = 'd-' + importHashKey(key) + '-' + n++;
+      const created = { id, label: text, color: PALETTE[(baseDisciplines.length + newDisciplines.length) % PALETTE.length] };
+      newDisciplines.push(created);
+      return { d: created, created };
+    };
+
+    /* پیمانکاران: پیمانکاران جدید خودکار در فعالیت‌ها ثبت و در گزارش اعلام می‌شوند */
+    const knownContractorKeys = new Set(allContractors().map(csvKey));
+    const newContractors = [];
+
+    const projects = [];
+    const preview = [];
+    const issues = [];
+    const dateFields = [
+      ['plannedStart', 'شروع برنامه‌ای'],
+      ['plannedEnd', 'پایان برنامه‌ای'],
+      ['actualStart', 'شروع واقعی'],
+      ['actualEnd', 'پایان واقعی'],
+    ];
+    const pctFields = [
+      ['plannedProgress', 'درصد برنامه‌ای'],
+      ['actualProgress', 'درصد واقعی'],
+    ];
+
+    rows.slice(headerIdx + 1).forEach((row, ri) => {
+      const rowNo = headerIdx + ri + 2; // شماره‌ی سطر در فایل (۱-based)
+      if (!row || !row.some((c) => String(c == null ? '' : c).trim() !== '')) return; // سطر خالی
+
+      const rowIssues = [];
+      const title = getVal(row, 'title').replace(/\s+/g, ' ').trim().slice(0, 160);
+      if (!title) rowIssues.push('عنوان فعالیت خالی است');
+
+      const dates = {};
+      dateFields.forEach(([field, label]) => {
+        const raw = getVal(row, field);
+        if (!raw) { dates[field] = ''; return; }
+        const iso = parseImportDate(raw);
+        if (iso === null) {
+          dates[field] = '';
+          rowIssues.push(`تاریخ ${label} نامعتبر است («${raw.slice(0, 30)}»)`);
+        } else dates[field] = iso;
+      });
+
+      const pcts = {};
+      pctFields.forEach(([field, label]) => {
+        const raw = getVal(row, field);
+        const res = parseImportPercentCheck(raw);
+        if (res.outOfRange) rowIssues.push(`${label} خارج از بازه‌ی ۰ تا ۱۰۰ است («${raw.slice(0, 20)}»)`);
+        else if (!res.ok) rowIssues.push(`${label} نامعتبر است («${raw.slice(0, 20)}»)`);
+        pcts[field] = res.ok ? res.value : 0;
+      });
+
+      if (rowIssues.length) {
+        issues.push({ row: rowNo, message: rowIssues.join('؛ ') });
         return;
       }
 
@@ -2802,8 +2976,7 @@
       const gKey = normalizeFaText(gRaw);
       let target = null;
       if (gKey) {
-        target = existingByKey.get(gKey) || existingByKey.get('code:' + gKey) || null;
-        if (!target) target = newGroups.find((x) => x._key === gKey) || null;
+        target = existingByKey.get(gKey) || existingByKey.get('code:' + gKey) || newGroups.find((x) => x._key === gKey) || null;
       } else {
         target = state.franchises[0] || newGroups[0] || null;
       }
@@ -2827,28 +3000,44 @@
         existingByKey.set(normalizeFaText(name), target);
       }
 
-      const discipline = mapImportDiscipline(getVal(row, 'discipline'));
-      const plannedProgress = parseImportPercent(getVal(row, 'plannedProgress'));
-      let actualProgress = parseImportPercent(getVal(row, 'actualProgress'));
-      let status = mapImportStatus(getVal(row, 'status'));
-      let plannedEndIso = pe || '';
-      let actualStartIso = as || '';
-      let actualEndIso = ae || '';
+      const discRes = resolveDiscipline(getVal(row, 'discipline'));
+      const discipline = discRes.d.id;
+      const plannedProgress = pcts.plannedProgress;
+      let actualProgress = pcts.actualProgress;
+      const ps = dates.plannedStart;
+      const pe = dates.plannedEnd;
+      const as = dates.actualStart;
+      const ae = dates.actualEnd;
+      let plannedEndIso = pe;
+      let actualStartIso = as;
+      let actualEndIso = ae;
       if (ps && plannedEndIso && plannedEndIso < ps) plannedEndIso = ps;
       if (actualEndIso && !actualStartIso) actualEndIso = '';
       if (actualStartIso && actualEndIso && actualEndIso < actualStartIso) actualEndIso = '';
+      let status = mapImportStatus(getVal(row, 'status'));
       if (!status) {
         status = actualEndIso ? 'done' : (actualStartIso || actualProgress > 0 ? 'active' : 'notstarted');
       }
       if (status === 'done') actualProgress = 100;
+
+      const contractor = getVal(row, 'contractor').replace(/\s+/g, ' ').slice(0, 120);
+      const manager = getVal(row, 'manager').replace(/\s+/g, ' ').slice(0, 100);
+      const description = getVal(row, 'description').slice(0, 1500);
+      if (contractor) {
+        const ck = csvKey(contractor);
+        if (ck && !knownContractorKeys.has(ck)) {
+          knownContractorKeys.add(ck);
+          newContractors.push(contractor);
+        }
+      }
 
       projects.push({
         id: uid('p'),
         title,
         franchiseId: target.id,
         discipline,
-        contractor: getVal(row, 'contractor').slice(0, 120),
-        manager: getVal(row, 'manager').slice(0, 100),
+        contractor,
+        manager,
         plannedStart: ps || '',
         plannedEnd: plannedEndIso,
         actualStart: actualStartIso,
@@ -2856,12 +3045,37 @@
         plannedProgress,
         actualProgress,
         status,
-        description: getVal(row, 'description').slice(0, 1500),
+        description,
         createdAt: new Date().toISOString(),
       });
+      if (preview.length < 5) {
+        preview.push({
+          rowNo,
+          title,
+          groupName: target.name,
+          groupIsNew: newGroups.indexOf(target) !== -1,
+          disciplineLabel: discRes.d.label,
+          disciplineIsNew: !!discRes.created,
+          contractor,
+          manager,
+          plannedStart: ps || '',
+          plannedEnd: plannedEndIso,
+          actualStart: actualStartIso,
+          actualEnd: actualEndIso,
+          plannedProgress,
+          actualProgress,
+          statusLabel: (PROJECT_STATUS_MAP[status] || PROJECT_STATUS_MAP.notstarted).label,
+          description,
+        });
+      }
     });
 
-    return { projects, newGroups, skipped, skipReasons, totalRows: rows.length - 1 };
+    const skipReasons = issues.map((i) => `سطر ${faNum(i.row)}: ${i.message}`);
+    return {
+      projects, newGroups, newDisciplines, newContractors, preview, issues,
+      skipped: issues.length, skipReasons,
+      totalRows: Math.max(0, rows.length - headerIdx - 1),
+    };
   }
 
   function parseCsvProjects(text) {
@@ -2875,7 +3089,7 @@
     return EXCEL_EXT_RE.test(file.name || '') || /spreadsheetml|ms-excel/i.test(file.type || '');
   }
 
-  // تبدیل هر سلول اکسل به مقدار قابل فهم برای parseProjectRows
+  // تبدیل هر سلول اکسل به مقدار قابل فهم برای تجزیه‌گر
   // (تاریخ واقعی اکسل → ISO، درصد قالب‌بندی‌شده → عدد ۰ تا ۱۰۰، بقیه → متن/عدد)
   function excelCellValue(XLSX, cell, date1904) {
     if (!cell || cell.v == null) return '';
@@ -2902,13 +3116,16 @@
     return String(cell.w != null ? cell.w : v);
   }
 
+  // شروع از سطر و ستون اول شیت تا شماره‌ی سطرها با Excel یکی باشد (حتی اگر داده از A5 شروع شده باشد)
   function excelSheetRows(XLSX, ws, date1904) {
     if (!ws || !ws['!ref']) return [];
     const range = XLSX.utils.decode_range(ws['!ref']);
+    const lastRow = Math.min(range.e.r, 50000);
+    const lastCol = Math.min(range.e.c, 200);
     const rows = [];
-    for (let r = range.s.r; r <= range.e.r; r++) {
+    for (let r = 0; r <= lastRow; r++) {
       const row = [];
-      for (let c = range.s.c; c <= range.e.c; c++) {
+      for (let c = 0; c <= lastCol; c++) {
         row.push(excelCellValue(XLSX, ws[XLSX.utils.encode_cell({ r, c })], date1904));
       }
       rows.push(row);
@@ -2930,6 +3147,7 @@
     return head.startsWith('<') || head.startsWith('mime-version');
   }
 
+  // خروجی: { sheets: [{ name, rows }] } یا { error }
   function readExcelWorkbook(buffer, fileName) {
     const XLSX = window.XLSX;
     if (!XLSX || typeof XLSX.read !== 'function') {
@@ -2948,43 +3166,632 @@
     }
     const date1904 = !!(wb.Workbook && wb.Workbook.WBProps && wb.Workbook.WBProps.date1904);
     const names = Array.isArray(wb.SheetNames) ? wb.SheetNames : [];
-    const sheets = names.map((name) => ({ name, rows: excelSheetRows(XLSX, wb.Sheets[name], date1904) }));
-    const withHeader = sheets.find((s) => s.rows.some((r) => r.filter((c) => String(c).trim() !== '').length >= 2));
-    if (withHeader) return { rows: withHeader.rows, sheetName: withHeader.name };
-    const nonEmpty = sheets.find((s) => s.rows.some((r) => r.some((c) => String(c).trim() !== '')));
-    if (nonEmpty) return { rows: nonEmpty.rows, sheetName: nonEmpty.name };
-    return { error: 'هیچ برگه‌ی دارای داده‌ای در فایل اکسل پیدا نشد.' };
+    let sheets;
+    try {
+      sheets = names.map((name) => ({ name, rows: excelSheetRows(XLSX, wb.Sheets[name], date1904) }));
+    } catch (err) {
+      console.error(err);
+      return { error: 'خواندن برگه‌های فایل اکسل ناموفق بود؛ فایل ممکن است ناقص یا دارای ساختار غیرمنتظره باشد.' };
+    }
+    if (!sheets.some((s) => s.rows.some((r) => r.some((c) => String(c).trim() !== '')))) {
+      return { error: 'هیچ برگه‌ی دارای داده‌ای در فایل اکسل پیدا نشد.' };
+    }
+    return { sheets };
   }
 
-  function applyImportResult(result, sourceLabel, detail) {
-    if (result.error) { toast(result.error, 'error'); return; }
-    if (!result.projects.length) {
-      const why = result.skipped ? ` هر ${faNum(result.skipped)} ردیف دارای نقص اطلاعات بودند.` : '';
-      toast(`هیچ ردیف معتبری در فایل ${sourceLabel} پیدا نشد.${why}`, 'error');
+  /* ---------- نگهداری تطبیق ستون‌ها در localStorage ---------- */
+  function headerSignature(cols) {
+    return (cols || []).map((c) => csvKey(c)).join('|');
+  }
+  function readMappingsStore() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(IMPORT_MAPPINGS_KEY) || '{}');
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (e) { return {}; }
+  }
+  function getSavedMapping(sig, colCount) {
+    const store = readMappingsStore();
+    const entry = store[sig];
+    if (!entry || !Array.isArray(entry.fields) || entry.fields.length !== colCount) return null;
+    const fields = entry.fields.map((f) => (IMPORT_FIELD_IDS.indexOf(f) !== -1 ? f : ''));
+    return fields.indexOf('title') !== -1 ? fields : null;
+  }
+  function saveMappingForSignature(sig, mapping) {
+    if (!sig) return false;
+    try {
+      const store = readMappingsStore();
+      store[sig] = {
+        headers: sig.split('|'),
+        fields: (mapping || []).map((f) => (IMPORT_FIELD_IDS.indexOf(f) !== -1 ? f : '')),
+        savedAt: new Date().toISOString(),
+      };
+      const keys = Object.keys(store);
+      if (keys.length > 30) {
+        keys.sort((a, b) => String(store[b].savedAt || '').localeCompare(String(store[a].savedAt || '')));
+        keys.slice(30).forEach((k) => { delete store[k]; });
+      }
+      localStorage.setItem(IMPORT_MAPPINGS_KEY, JSON.stringify(store));
+      return true;
+    } catch (e) {
+      console.warn('[پروژه‌یار] ذخیره‌ی تطبیق ستون‌ها ناموفق بود.', e);
+      return false;
+    }
+  }
+
+  /* ---------- ویزارد واردسازی ---------- */
+  let importWiz = null;
+
+  function firstTextRow(rows) {
+    if (!Array.isArray(rows)) return -1;
+    for (let i = 0; i < rows.length; i++) {
+      if ((rows[i] || []).some((c) => String(c == null ? '' : c).trim() !== '')) return i;
+    }
+    return -1;
+  }
+  function firstDataSheetIdx(sheets) {
+    const withHeader = sheets.findIndex((s) => s.rows.some((r) => (r || []).filter((c) => String(c == null ? '' : c).trim() !== '').length >= 2));
+    if (withHeader !== -1) return withHeader;
+    return sheets.findIndex((s) => firstTextRow(s.rows) !== -1);
+  }
+  // سطر عنوان مطابق قالب نمونه/قالب قبلی: همه‌ی ستون‌های غیرخالی شناخته‌شده‌اند و «عنوان فعالیت» دارد
+  function isTemplateHeaderRow(row) {
+    if (!Array.isArray(row)) return false;
+    let count = 0;
+    let hasTitle = false;
+    for (const cell of row) {
+      const raw = String(cell == null ? '' : cell).trim();
+      if (!raw) continue;
+      const field = autoMapHeaderStrict(raw);
+      if (!field) return false;
+      count += 1;
+      if (field === 'title') hasTitle = true;
+    }
+    return count >= 1 && hasTitle;
+  }
+  function findLegacyTemplate(sheets) {
+    if (!sheets.length) return null;
+    let candidates = [0];
+    if (sheets.length > 1) {
+      const idx = firstDataSheetIdx(sheets);
+      candidates = idx !== -1 ? [idx] : [];
+    }
+    for (const si of candidates) {
+      const rows = sheets[si].rows;
+      const r = firstTextRow(rows);
+      if (r !== -1 && isTemplateHeaderRow(rows[r])) return { sheetIdx: si, headerRow: r };
+    }
+    return null;
+  }
+  function wizSheet(wiz) { return wiz.sheets[wiz.sheetIdx] || wiz.sheets[0] || { name: '', rows: [] }; }
+
+  function startImportWizard(payload) {
+    const sheets = (payload.sheets || []).filter((s) => s && Array.isArray(s.rows));
+    if (!sheets.length || !sheets.some((s) => s.rows.some((r) => (r || []).some((c) => String(c == null ? '' : c).trim() !== '')))) { toast('برگه‌ای دارای داده برای واردسازی پیدا نشد.', 'error'); return; }
+    const kind = payload.kind === 'excel' ? 'excel' : 'csv';
+    const wiz = {
+      kind,
+      sourceLabel: kind === 'excel' ? 'اکسل' : 'CSV',
+      fileName: payload.fileName || '',
+      sheets,
+      sheetIdx: 0,
+      step: 'sheet',
+      headerRow: 0,
+      mapping: [],
+      mappingSig: '',
+      mappingFromSaved: false,
+      mappingCache: {},
+      mode: 'add',
+      templatePath: false,
+      result: null,
+    };
+    importWiz = wiz;
+    const tpl = findLegacyTemplate(sheets);
+    if (tpl) {
+      // عنوان‌ها مطابق قالب قبلی/نمونه است؛ بدون ویزارد مستقیم به پیش‌نمایش می‌رویم
+      wiz.sheetIdx = tpl.sheetIdx;
+      wiz.headerRow = tpl.headerRow;
+      wiz.templatePath = true;
+      prepareMappingStep(wiz, { useSaved: true });
+      buildPreviewResult(wiz);
+      wiz.step = 'preview';
+    } else if (sheets.length === 1) {
+      wiz.sheetIdx = 0;
+      enterHeaderStep(wiz);
+    } else {
+      const idx = firstDataSheetIdx(sheets);
+      wiz.sheetIdx = idx !== -1 ? idx : 0;
+      wiz.step = 'sheet';
+    }
+    renderWizard();
+  }
+
+  function enterHeaderStep(wiz) {
+    const rows = wizSheet(wiz).rows;
+    const defaultRow = firstTextRow(rows);
+    wiz.headerRow = defaultRow !== -1 ? defaultRow : 0;
+    wiz.step = 'header';
+  }
+
+  // ستون‌های قابل نمایش: تا آخرین ستون غیرخالی در سطر عنوان یا ۲۰ سطر اول داده (حداکثر ۸۰ ستون)
+  function wizColumnHeaders(wiz) {
+    const rows = wizSheet(wiz).rows;
+    const headerRow = wiz.headerRow;
+    const headerCells = rows[headerRow] || [];
+    let colCount = 0;
+    const scan = (row) => {
+      if (!Array.isArray(row)) return;
+      for (let i = row.length - 1; i >= 0; i--) {
+        if (String(row[i] == null ? '' : row[i]).trim() !== '') { colCount = Math.max(colCount, i + 1); break; }
+      }
+    };
+    scan(headerCells);
+    for (let r = headerRow + 1; r < Math.min(rows.length, headerRow + 21); r++) scan(rows[r]);
+    colCount = Math.min(colCount, 80);
+    const names = [];
+    for (let i = 0; i < colCount; i++) names.push(String(headerCells[i] == null ? '' : headerCells[i]).trim());
+    return names;
+  }
+
+  // آماده‌سازی نگاشت برای سطر عنوان انتخاب‌شده: نگاشت ذخیره‌شده (در صورت وجود) یا تشخیص خودکار
+  function prepareMappingStep(wiz, opts = {}) {
+    const names = wizColumnHeaders(wiz);
+    const sig = headerSignature(names);
+    wiz.mappingSig = sig;
+    wiz.mappingFromSaved = false;
+    if (opts.useSaved !== false) {
+      const saved = getSavedMapping(sig, names.length);
+      if (saved) {
+        wiz.mapping = saved.slice();
+        wiz.mappingFromSaved = true;
+        return;
+      }
+    }
+    if (wiz.mappingCache[sig] && wiz.mappingCache[sig].length === names.length) {
+      wiz.mapping = wiz.mappingCache[sig].slice();
       return;
     }
-    const gs = gSingular();
-    const reasons = result.skipReasons.slice(0, 3).map((r) => `<br>• ${esc(r)}`).join('');
-    const skippedText = result.skipped
-      ? `<br><b>${faNum(result.skipped)} ردیف</b> نادیده گرفته می‌شود:${reasons}${result.skipReasons.length > 3 ? '<br>• …' : ''}`
-      : '';
-    const newGroupsText = result.newGroups.length
-      ? `<br><b>${faNum(result.newGroups.length)} ${esc(gs)} جدید</b> ساخته می‌شود: ${result.newGroups.map((g) => `«${esc(g.name)}»`).join('، ')}`
-      : '';
-    const detailText = detail ? ` (${esc(detail)})` : '';
-    openConfirm({
-      title: `واردسازی فعالیت‌ها از ${sourceLabel}`,
-      text: `فایل ${sourceLabel}${detailText} شامل <b>${faNum(result.projects.length)} فعالیت معتبر</b> است که به فعالیت‌های فعلی اضافه می‌شود.${newGroupsText}${skippedText}<br>ادامه می‌دهید؟`,
-      confirmLabel: 'افزودن فعالیت‌ها',
-      iconName: 'fileSpreadsheet',
-      onConfirm: () => {
-        result.newGroups.forEach((g) => { delete g._key; state.franchises.push(g); });
-        result.projects.forEach((p) => { state.projects.push(p); });
-        save();
-        toast(`${faNum(result.projects.length)} فعالیت از ${sourceLabel} وارد شد${result.skipped ? ` و ${faNum(result.skipped)} ردیف نادیده گرفته شد` : ''}.`, 'success');
-        render();
-      },
+    // تشخیص خودکار؛ برای فیلدهای تکراری فقط اولین ستون انتخاب می‌شود
+    const used = {};
+    wiz.mapping = names.map((name) => {
+      const f = autoMapHeader(name);
+      if (!f || used[f]) return '';
+      used[f] = true;
+      return f;
     });
+  }
+
+  function mappingIssue(mapping) {
+    const counts = {};
+    (mapping || []).forEach((f) => { if (f) counts[f] = (counts[f] || 0) + 1; });
+    if (!counts.title) return 'فیلد اجباری «عنوان فعالیت» به هیچ ستونی اختصاص نیافته است؛ آن را انتخاب کنید.';
+    const dup = IMPORT_FIELD_IDS.find((id) => (counts[id] || 0) > 1);
+    if (dup) return `فیلد «${importFieldLabel(dup)}» به بیش از یک ستون اختصاص یافته است؛ فقط یک ستون برای آن نگه دارید.`;
+    return '';
+  }
+
+  function buildPreviewResult(wiz) {
+    const sheet = wizSheet(wiz);
+    wiz.result = parseProjectsWithMapping(sheet.rows, wiz.headerRow, wiz.mapping, { source: wiz.sourceLabel });
+    if (wiz.result && !wiz.result.error) wiz.result.sheetName = sheet.name;
+    return wiz.result;
+  }
+
+  function wizCellText(c) { return String(c == null ? '' : c).replace(/\s+/g, ' ').trim(); }
+  function wizRowExcerpt(row, maxCells = 6, maxLen = 26) {
+    const cells = (row || []).map(wizCellText).filter(Boolean);
+    if (!cells.length) return '';
+    return cells.slice(0, maxCells).map((c) => (c.length > maxLen ? c.slice(0, maxLen) + '…' : c)).join(' | ') + (cells.length > maxCells ? ' | …' : '');
+  }
+
+  function wizStepIndicator(wiz) {
+    const steps = [];
+    if (wiz.sheets.length > 1) steps.push({ id: 'sheet', label: 'انتخاب برگه' });
+    steps.push({ id: 'header', label: 'سطر عنوان' }, { id: 'mapping', label: 'تطبیق ستون‌ها' }, { id: 'preview', label: 'پیش‌نمایش و ورود' });
+    let currentId = wiz.step === 'replace-confirm' ? 'preview' : wiz.step;
+    const curIdx = Math.max(0, steps.findIndex((s) => s.id === currentId));
+    return `<ol class="wiz-steps" aria-label="مراحل واردسازی">${steps.map((s, i) => {
+      const cls = i < curIdx ? 'is-done' : i === curIdx ? 'is-current' : '';
+      return `<li class="wiz-step ${cls}" ${i === curIdx ? 'aria-current="step"' : ''}><span class="wiz-step-num">${i < curIdx ? icon('check', 12, 3) : faNum(i + 1)}</span><span>${esc(s.label)}</span></li>`;
+    }).join('')}</ol>`;
+  }
+
+  function wizShell(wiz, bodyHtml, opts = {}) {
+    const sheet = wizSheet(wiz);
+    const subParts = [];
+    if (wiz.fileName) subParts.push(`فایل «${wiz.fileName}»`);
+    if (wiz.kind === 'excel' && sheet.name) subParts.push(`برگه «${sheet.name}»`);
+    const html = `${modalHead(opts.title || 'واردسازی فعالیت‌ها از فایل', subParts.join(' • '))}
+      <div class="modal-body wiz-body">
+        ${opts.hideSteps ? '' : wizStepIndicator(wiz)}
+        ${bodyHtml}
+      </div>
+      ${opts.foot || ''}`;
+    openModal(html, { wide: true, label: opts.label || 'ویزارد واردسازی' });
+  }
+
+  function renderWizard() {
+    const wiz = importWiz;
+    if (!wiz) return;
+    if (wiz.step === 'sheet') return renderWizSheet(wiz);
+    if (wiz.step === 'header') return renderWizHeader(wiz);
+    if (wiz.step === 'mapping') return renderWizMapping(wiz);
+    if (wiz.step === 'replace-confirm') return renderWizReplaceConfirm(wiz);
+    return renderWizPreview(wiz);
+  }
+
+  function renderWizSheet(wiz) {
+    const cards = wiz.sheets.map((s, i) => {
+      const firstRow = firstTextRow(s.rows);
+      const nonEmpty = s.rows.filter((r) => (r || []).some((c) => wizCellText(c) !== '')).length;
+      const empty = firstRow === -1;
+      const active = i === wiz.sheetIdx;
+      return `<button type="button" class="wiz-sheet-btn ${active ? 'is-active' : ''}" data-action="wiz-pick-sheet" data-sheet="${i}" ${empty ? 'disabled' : ''} ${active && !empty ? 'autofocus' : ''}>
+        <span class="wiz-sheet-icon">${icon('fileSpreadsheet', 20)}</span>
+        <span class="wiz-sheet-main">
+          <strong>${esc(s.name || `برگه ${faNum(i + 1)}`)}</strong>
+          <small>${empty ? 'خالی — داده‌ای برای واردسازی ندارد' : `${faNum(nonEmpty)} سطر دارای داده • اولین سطر دارای متن: سطر ${faNum(firstRow + 1)}`}</small>
+        </span>
+        <span class="wiz-sheet-go">${icon('chevronLeft', 18)}</span>
+      </button>`;
+    }).join('');
+    const body = `<p class="wiz-lead">${icon('info', 15)} <span>این فایل <b>${faNum(wiz.sheets.length)} برگه</b> دارد. برگه‌ای که جدول فعالیت‌ها در آن قرار دارد را انتخاب کنید؛ در گام بعد سطر عنوان ستون‌ها را مشخص می‌کنید.</span></p>
+      <div class="wiz-sheet-list">${cards}</div>`;
+    const foot = `<div class="modal-foot wiz-foot">
+        <button type="button" class="btn btn-ghost push" data-action="close-modal">${icon('x', 16)} انصراف</button>
+      </div>`;
+    wizShell(wiz, body, { title: 'انتخاب برگه‌ی فایل اکسل', label: 'انتخاب برگه برای واردسازی', foot });
+  }
+
+  function renderWizHeader(wiz) {
+    const rows = wizSheet(wiz).rows;
+    const hr = wiz.headerRow;
+    const emptyRow = !(rows[hr] && rows[hr].some((c) => wizCellText(c) !== ''));
+    const currentExcerpt = wizRowExcerpt(rows[hr], 6, 32);
+    const rowIdxs = [];
+    for (let i = 0; i < Math.min(rows.length, 10); i++) rowIdxs.push(i);
+    if (hr >= 10 && hr < rows.length && rowIdxs.indexOf(hr) === -1) rowIdxs.push(hr);
+    const rowButtons = rowIdxs.map((i) => {
+      const ex = wizRowExcerpt(rows[i], 6, 28);
+      const active = i === hr;
+      return `<button type="button" class="wiz-row-btn ${active ? 'is-active' : ''}" data-action="wiz-pick-header-row" data-row="${i}" aria-pressed="${active}">
+        <span class="wiz-row-no">سطر ${faNum(i + 1)}</span>
+        <span class="wiz-row-text">${ex ? esc(ex) : '<i>سطر خالی</i>'}</span>
+        <span class="wiz-row-check">${active ? icon('check', 14, 3) : ''}</span>
+      </button>`;
+    }).join('');
+    const maxRow = faNum(Math.max(1, rows.length));
+    const body = `<p class="wiz-lead">${icon('info', 15)} <span>سطری که <b>نام ستون‌ها</b> در آن است را انتخاب کنید. اگر چند سطر عنوان یا توضیح بالای جدول دارید، همان سطر جدول را برگزینید؛ سطرهای بالاتر نادیده گرفته می‌شوند.</span></p>
+      <div class="wiz-row-field">
+        <label for="wiz-header-row">شماره‌ی سطر عنوان ستون‌ها (در فایل)</label>
+        <div class="wiz-row-input">
+          <input class="input wiz-row-num" id="wiz-header-row" type="text" inputmode="numeric" autocomplete="off" dir="ltr" value="${faNum(hr + 1)}" aria-describedby="wiz-header-hint">
+          <span id="wiz-header-hint" class="wiz-hint">از ۱ تا ${maxRow} • پیش‌فرض: اولین سطر دارای متن</span>
+        </div>
+      </div>
+      ${emptyRow
+        ? `<p class="wiz-alert">${icon('alert', 15)} <span>سطر ${faNum(hr + 1)} خالی است؛ سطری را انتخاب کنید که نام ستون‌ها در آن باشد.</span></p>`
+        : `<p class="wiz-hint wiz-row-preview">${icon('fileSpreadsheet', 14)} <span>محتوای سطر ${faNum(hr + 1)}: ${esc(currentExcerpt || '—')}</span></p>`}
+      <p class="wiz-subtitle">پیش‌نمایش سطرهای فایل (برای انتخاب کلیک کنید)</p>
+      <div class="wiz-row-list">${rowButtons}</div>`;
+    const backBtn = wiz.sheets.length > 1
+      ? `<button type="button" class="btn btn-ghost push" data-action="wiz-go-step" data-step="sheet">${icon('arrowRight', 16)} انتخاب برگه</button>`
+      : `<button type="button" class="btn btn-ghost push" data-action="close-modal">${icon('x', 16)} انصراف</button>`;
+    const foot = `<div class="modal-foot wiz-foot">
+        ${backBtn}
+        <button type="button" class="btn btn-primary" data-action="wiz-header-next" ${emptyRow ? 'disabled' : ''}>ادامه: تطبیق ستون‌ها ${icon('arrowLeft', 16)}</button>
+      </div>`;
+    wizShell(wiz, body, { title: 'انتخاب سطر عنوان ستون‌ها', label: 'انتخاب سطر عنوان ستون‌ها', foot });
+  }
+
+  function renderWizMapping(wiz) {
+    const rows = wizSheet(wiz).rows;
+    const sampleRow = rows[wiz.headerRow + 1] || [];
+    const names = wizColumnHeaders(wiz);
+    const issue = mappingIssue(wiz.mapping);
+    const fieldOptions = (selected) => IMPORT_FIELDS.map((f) => `<option value="${f.id}" ${selected === f.id ? 'selected' : ''}>${esc(f.id === 'group' ? `${gSingular()} / گروه` : f.label)}${f.required ? ' *' : ''}</option>`).join('');
+    const colRows = names.map((name, i) => {
+      const sample = wizCellText(sampleRow[i]);
+      const selected = wiz.mapping[i] || '';
+      const label = name || `(ستون ${faNum(i + 1)})`;
+      return `<div class="wiz-map-row" data-wiz-col="${i}">
+        <div class="wiz-map-src">
+          <strong>${esc(label)}</strong>
+          <small>ستون ${faNum(i + 1)} • نمونه: ${sample ? esc(sample.length > 24 ? sample.slice(0, 24) + '…' : sample) : '—'}</small>
+        </div>
+        <span class="wiz-map-arrow" aria-hidden="true">${icon('arrowLeft', 15)}</span>
+        <div class="select-wrap wiz-map-select">
+          <span data-icon="chevronDown" data-icon-size="16"></span>
+          <select class="input" data-wiz-map="${i}" aria-label="فیلد داشبورد برای ستون ${esc(label)}">
+            <option value="">— نادیده بگیر —</option>
+            ${fieldOptions(selected)}
+          </select>
+        </div>
+      </div>`;
+    }).join('');
+    const savedNote = wiz.mappingFromSaved
+      ? `${icon('checkCircle', 15)} <span>تطبیق ذخیره‌شده‌ی قبلی برای همین عنوان‌های ستون به‌صورت خودکار اعمال شد؛ در صورت نیاز تغییر دهید. <button type="button" class="link-btn" data-action="wiz-auto-map">تشخیص خودکار مجدد</button></span>`
+      : `${icon('info', 15)} <span>ستون‌های مشابه («شرح فعالیت»، «Activity»، «پیمانکار»، «% پیشرفت» و…) خودکار تشخیص داده شده‌اند. <button type="button" class="link-btn" data-action="wiz-auto-map">تشخیص خودکار مجدد</button></span>`;
+    const body = `<p class="wiz-lead">${icon('info', 15)} <span>برای هر ستون فایل، فیلد متناظر در داشبورد را انتخاب کنید. فقط فیلد <b>«عنوان فعالیت»</b> اجباری است؛ ستون‌های بی‌ربط را روی «نادیده بگیر» بگذارید.</span></p>
+      <p class="wiz-saved-note ${wiz.mappingFromSaved ? '' : 'is-soft'}">${savedNote}</p>
+      <div class="wiz-map-head" aria-hidden="true"><span>نام ستون در فایل</span><span></span><span>فیلد در داشبورد</span></div>
+      <div class="wiz-map-list">${colRows}</div>
+      <p class="wiz-alert ${issue ? '' : 'is-hidden'}" id="wiz-map-error" role="alert">${icon('alert', 15)} <span>${esc(issue)}</span></p>
+      <p class="wiz-hint wiz-save-hint">${icon('database', 14)} <span>این تطبیق برای همین عنوان‌های ستون در حافظه‌ی مرورگر ذخیره می‌شود و در واردسازی بعدی خودکار اعمال خواهد شد.</span></p>`;
+    const foot = `<div class="modal-foot wiz-foot">
+        <button type="button" class="btn btn-ghost push" data-action="wiz-go-step" data-step="header">${icon('arrowRight', 16)} بازگشت</button>
+        <button type="button" class="btn btn-primary" id="wiz-mapping-next" data-action="wiz-mapping-next" ${issue ? 'disabled' : ''}>ادامه: پیش‌نمایش ${icon('arrowLeft', 16)}</button>
+      </div>`;
+    wizShell(wiz, body, { title: 'تطبیق ستون‌های فایل با فیلدهای داشبورد', label: 'تطبیق ستون‌ها', foot });
+    refreshWizardMappingUi();
+  }
+
+  function refreshWizardMappingUi() {
+    const wiz = importWiz;
+    if (!wiz) return;
+    const root = $('#modal-root');
+    if (!root) return;
+    const counts = {};
+    (wiz.mapping || []).forEach((f) => { if (f) counts[f] = (counts[f] || 0) + 1; });
+    root.querySelectorAll('[data-wiz-map]').forEach((sel) => {
+      const f = wiz.mapping[Number(sel.dataset.wizMap)];
+      const bad = !!f && counts[f] > 1;
+      sel.classList.toggle('invalid', bad);
+      if (bad) sel.setAttribute('aria-invalid', 'true'); else sel.removeAttribute('aria-invalid');
+    });
+    const issue = mappingIssue(wiz.mapping);
+    const errEl = root.querySelector('#wiz-map-error');
+    if (errEl) {
+      errEl.classList.toggle('is-hidden', !issue);
+      const span = errEl.querySelector('span');
+      if (span) span.textContent = issue;
+    }
+    const nextBtn = root.querySelector('#wiz-mapping-next');
+    if (nextBtn) nextBtn.disabled = !!issue;
+  }
+
+  function wizDash(v) {
+    return v ? esc(v) : '<span class="wiz-dash">—</span>';
+  }
+
+  function renderWizPreview(wiz) {
+    const r = wiz.result;
+    const gs = gSingular();
+    if (!r || r.error) {
+      const errText = r && r.error ? r.error : 'تجزیه‌ی فایل ناموفق بود.';
+      const body = `<p class="wiz-alert">${icon('alert', 16)} <span>${esc(errText)}</span></p>`;
+      const foot = `<div class="modal-foot wiz-foot">
+          <button type="button" class="btn btn-ghost push" data-action="wiz-go-step" data-step="mapping">${icon('arrowRight', 16)} بازگشت به تطبیق ستون‌ها</button>
+          <button type="button" class="btn btn-ghost" data-action="close-modal">انصراف</button>
+        </div>`;
+      return wizShell(wiz, body, { title: 'پیش‌نمایش واردسازی', label: 'پیش‌نمایش واردسازی', foot });
+    }
+
+    const valid = r.projects.length;
+    const issueCount = r.issues.length;
+    const emptyValid = valid === 0;
+    const summary = `<div class="wiz-summary">
+        <span class="wiz-sum-stat is-ok"><b>${faNum(valid)}</b><small>فعالیت معتبر</small></span>
+        <span class="wiz-sum-stat ${issueCount ? 'is-bad' : ''}"><b>${faNum(issueCount)}</b><small>ردیف دارای خطا</small></span>
+        <span class="wiz-sum-stat"><b>${faNum(r.totalRows)}</b><small>کل ردیف‌های داده</small></span>
+        <span class="wiz-sum-stat"><b>${faNum(wiz.headerRow + 1)}</b><small>سطر عنوان</small></span>
+      </div>`;
+
+    const previewRowsHtml = r.preview.map((p) => `<tr>
+        <td class="wiz-td-row">${faNum(p.rowNo)}</td>
+        <td class="wiz-td-title">${esc(p.title)}</td>
+        <td>${esc(p.groupName)}${p.groupIsNew ? ' <span class="wiz-tag-new">جدید</span>' : ''}</td>
+        <td>${esc(p.disciplineLabel)}${p.disciplineIsNew ? ' <span class="wiz-tag-new">جدید</span>' : ''}</td>
+        <td>${wizDash(p.contractor)}</td>
+        <td>${wizDash(p.manager)}</td>
+        <td dir="ltr" class="wiz-td-date">${wizDash(p.plannedStart)}<br>${wizDash(p.plannedEnd)}</td>
+        <td dir="ltr" class="wiz-td-date">${wizDash(p.actualStart)}<br>${wizDash(p.actualEnd)}</td>
+        <td class="wiz-td-pct">${faNum(p.plannedProgress)}٪<br>${faNum(p.actualProgress)}٪</td>
+        <td>${esc(p.statusLabel)}</td>
+        <td class="wiz-td-desc" title="${esc(p.description)}">${p.description ? esc(p.description.length > 36 ? p.description.slice(0, 36) + '…' : p.description) : '<span class="wiz-dash">—</span>'}</td>
+      </tr>`).join('');
+
+    const previewBlock = emptyValid ? '' : `<p class="wiz-subtitle">پیش‌نمایش ${faNum(Math.min(5, r.preview.length))} ردیف اول (از ${faNum(valid)} فعالیت معتبر) — مقادیر تبدیل‌شده</p>
+      <div class="wiz-table-wrap" tabindex="0" role="region" aria-label="جدول پیش‌نمایش فعالیت‌های تبدیل‌شده">
+        <table class="wiz-table">
+          <thead><tr>
+            <th>ردیف</th><th>عنوان فعالیت</th><th>${esc(gs)} / گروه</th><th>رشته‌ی کاری</th><th>پیمانکار</th><th>مسئول</th>
+            <th>برنامه‌ای (شروع / پایان)</th><th>واقعی (شروع / پایان)</th><th>پیشرفت برنامه‌ای / واقعی</th><th>وضعیت</th><th>توضیحات</th>
+          </tr></thead>
+          <tbody>${previewRowsHtml}</tbody>
+        </table>
+      </div>`;
+
+    const newChips = [];
+    if (r.newGroups.length) newChips.push(`<span class="chip wiz-chip-new">${esc(gs)} جدید: ${r.newGroups.map((g) => `«${esc(g.name)}»`).join('، ')}</span>`);
+    if (r.newDisciplines.length) newChips.push(`<span class="chip wiz-chip-new">رشته‌ی کاری جدید: ${r.newDisciplines.map((d) => `«${esc(d.label)}»`).join('، ')}</span>`);
+    if (r.newContractors.length) newChips.push(`<span class="chip wiz-chip-new">پیمانکار جدید: ${r.newContractors.slice(0, 5).map((c) => `«${esc(c)}»`).join('، ')}${r.newContractors.length > 5 ? ' و…' : ''}</span>`);
+    const newBlock = newChips.length
+      ? `<div class="wiz-new-list"><span class="wiz-new-title">${icon('sparkles', 14)} موارد جدید خودکار ساخته می‌شوند:</span>${newChips.join('')}</div>`
+      : '';
+
+    const issuesHtml = issueCount
+      ? `<div class="wiz-issues">
+          <strong>${icon('alert', 15)} ${faNum(issueCount)} ردیف دارای خطا — وارد نمی‌شود:</strong>
+          <ul>${r.issues.slice(0, 15).map((it) => `<li><b>سطر ${faNum(it.row)}:</b> ${esc(it.message)}</li>`).join('')}</ul>
+          ${issueCount > 15 ? `<p class="wiz-hint">و ${faNum(issueCount - 15)} ردیف دیگر با خطا.</p>` : ''}
+        </div>`
+      : '';
+
+    const modesBlock = emptyValid ? '' : `<fieldset class="wiz-modes">
+        <legend>نحوه‌ی ورود داده‌ها</legend>
+        <label class="wiz-mode ${wiz.mode === 'add' ? 'is-active' : ''}">
+          <input type="radio" name="wiz-mode" value="add" ${wiz.mode === 'add' ? 'checked' : ''}>
+          <span class="wiz-mode-main"><strong>افزودن به داده‌های فعلی</strong><small>${faNum(valid)} فعالیت به فعالیت‌های فعلی اضافه می‌شود؛ داده‌های قبلی دست‌نخورده می‌مانند.</small></span>
+        </label>
+        <label class="wiz-mode wiz-mode-replace ${wiz.mode === 'replace' ? 'is-active' : ''}">
+          <input type="radio" name="wiz-mode" value="replace" ${wiz.mode === 'replace' ? 'checked' : ''}>
+          <span class="wiz-mode-main"><strong>جایگزینی همه‌ی فعالیت‌ها</strong><small>${faNum(state.projects.length)} فعالیت فعلی و ${faNum(state.tasks.length)} وظیفه حذف و ${faNum(valid)} فعالیت این فایل جایگزین می‌شود. پیش از جایگزینی، پشتیبان JSON داده‌های فعلی به‌صورت خودکار در مرورگر ذخیره می‌شود.</small></span>
+        </label>
+      </fieldset>`;
+
+    const body = `${wiz.templatePath ? `<p class="wiz-saved-note is-soft">${icon('checkCircle', 15)} <span>عنوان‌های این فایل با قالب نمونه/قالب قبلی مطابقت داشت؛ بدون نیاز به تطبیق دستی مستقیم به پیش‌نمایش آمدید. با «ویرایش تطبیق ستون‌ها» می‌توانید نگاشت را تغییر دهید.</span></p>` : ''}
+      ${summary}
+      ${previewBlock}
+      ${newBlock}
+      ${issuesHtml}
+      ${emptyValid ? `<p class="wiz-alert">${icon('alert', 16)} <span>هیچ ردیف معتبری پیدا نشد؛ هیچ تغییری در داده‌ها اعمال نمی‌شود. فایل یا تطبیق ستون‌ها را اصلاح کنید.</span></p>` : modesBlock}`;
+
+    let foot;
+    if (emptyValid) {
+      foot = `<div class="modal-foot wiz-foot">
+          <button type="button" class="btn btn-ghost push" data-action="wiz-go-step" data-step="mapping">${icon('arrowRight', 16)} بازگشت به تطبیق ستون‌ها</button>
+          <button type="button" class="btn btn-ghost" data-action="close-modal">انصراف</button>
+        </div>`;
+    } else {
+      const applyLabel = wiz.mode === 'replace' ? 'ادامه: جایگزینی با تأیید' : `افزودن ${faNum(valid)} فعالیت`;
+      foot = `<div class="modal-foot wiz-foot">
+          <button type="button" class="btn btn-ghost push" data-action="wiz-go-step" data-step="mapping">${icon('arrowRight', 16)} ویرایش تطبیق ستون‌ها</button>
+          <button type="button" class="btn btn-ghost" data-action="close-modal">انصراف</button>
+          <button type="button" class="btn ${wiz.mode === 'replace' ? 'btn-danger' : 'btn-primary'}" id="wiz-apply-btn" data-action="wiz-apply">${icon(wiz.mode === 'replace' ? 'trash' : 'check', 16)} <span id="wiz-apply-label">${applyLabel}</span></button>
+        </div>`;
+    }
+    wizShell(wiz, body, { title: 'پیش‌نمایش واردسازی فعالیت‌ها', label: 'پیش‌نمایش واردسازی', foot });
+  }
+
+  function refreshWizardModeUi() {
+    const wiz = importWiz;
+    if (!wiz || !wiz.result || wiz.result.error) return;
+    const root = $('#modal-root');
+    if (!root) return;
+    const n = wiz.result.projects.length;
+    root.querySelectorAll('[name="wiz-mode"]').forEach((inp) => {
+      const card = inp.closest('.wiz-mode');
+      if (card) card.classList.toggle('is-active', inp.value === wiz.mode);
+    });
+    const btn = root.querySelector('#wiz-apply-btn');
+    if (btn) {
+      const replace = wiz.mode === 'replace';
+      btn.classList.toggle('btn-primary', !replace);
+      btn.classList.toggle('btn-danger', replace);
+      const span = btn.querySelector('#wiz-apply-label');
+      if (span) span.textContent = replace ? 'ادامه: جایگزینی با تأیید' : `افزودن ${faNum(n)} فعالیت`;
+      const svg = btn.querySelector('svg');
+      if (svg) svg.outerHTML = icon(replace ? 'trash' : 'check', 16);
+    }
+  }
+
+  function renderWizReplaceConfirm(wiz) {
+    const r = wiz.result;
+    const n = r.projects.length;
+    const oldP = state.projects.length;
+    const oldT = state.tasks.length;
+    const body = `<div class="wiz-confirm">
+        <span class="confirm-icon">${icon('alert', 26)}</span>
+        <h3 id="wiz-confirm-title">جایگزینی همه‌ی فعالیت‌های فعلی؟</h3>
+        <p>با تأیید این مرحله، <b>${faNum(oldP)} فعالیت</b> و <b>${faNum(oldT)} وظیفه</b> فعلی حذف و <b>${faNum(n)} فعالیت</b> از فایل جایگزین می‌شود. این کار قابل بازگشت نیست مگر از پشتیبان.</p>
+        <ul class="wiz-confirm-list">
+          <li>${icon('database', 15)} <span>پیش از جایگزینی، پشتیبان JSON داده‌های فعلی به‌صورت خودکار در حافظه‌ی مرورگر (localStorage) ذخیره می‌شود.</span></li>
+          <li>${icon('check', 15)} <span>${faNum(r.newGroups.length)} ${esc(gSingular())} جدید ساخته می‌شود${r.newGroups.length ? ': ' + r.newGroups.map((g) => `«${esc(g.name)}»`).join('، ') : ''}؛ ${esc(gPlural())} بدون فعالیت به ${esc(gPlural())} استفاده‌شده در فایل محدود می‌شوند.</span></li>
+          ${r.newDisciplines.length ? `<li>${icon('check', 15)} <span>رشته‌ی کاری جدید: ${r.newDisciplines.map((d) => `«${esc(d.label)}»`).join('، ')}.</span></li>` : ''}
+          <li>${icon('info', 15)} <span>${faNum(r.skipped)} ردیف دارای خطای فایل وارد نمی‌شود.</span></li>
+        </ul>
+      </div>`;
+    const foot = `<div class="modal-foot wiz-foot">
+        <button type="button" class="btn btn-ghost push" data-action="wiz-go-step" data-step="preview">${icon('arrowRight', 16)} بازگشت به پیش‌نمایش</button>
+        <button type="button" class="btn btn-danger" data-action="wiz-confirm-replace">${icon('trash', 16)} بله، همه را جایگزین کن</button>
+      </div>`;
+    wizShell(wiz, body, { title: 'تأیید جایگزینی همه‌ی فعالیت‌ها', label: 'تأیید جایگزینی', hideSteps: true, foot });
+  }
+
+  function applyWizardAdd(wiz) {
+    const r = wiz.result;
+    if (!r || r.error || !r.projects.length) return;
+    const count = r.projects.length;
+    const skipped = r.skipped;
+    r.newGroups.forEach((g) => { const copy = { ...g }; delete copy._key; state.franchises.push(copy); });
+    if (!Array.isArray(state.disciplines) || !state.disciplines.length) state.disciplines = DISCIPLINES.map((d) => ({ ...d }));
+    r.newDisciplines.forEach((d) => {
+      if (!state.disciplines.some((x) => x.id === d.id)) state.disciplines.push({ id: d.id, label: d.label, color: d.color });
+    });
+    r.projects.forEach((p) => { state.projects.push(p); });
+    saveMappingForSignature(wiz.mappingSig, wiz.mapping);
+    save();
+    closeModal();
+    toast(`${faNum(count)} فعالیت از ${wiz.sourceLabel} وارد شد${skipped ? ` و ${faNum(skipped)} ردیف دارای خطا نادیده گرفته شد` : ''}.`, 'success');
+    render();
+  }
+
+  function applyWizardReplace(wiz) {
+    const r = wiz.result;
+    if (!r || r.error || !r.projects.length) return;
+    // ۱) پشتیبان JSON خودکار از داده‌های فعلی پیش از جایگزینی
+    let backupOk = false;
+    try {
+      localStorage.setItem(AUTO_BACKUP_KEY, JSON.stringify({
+        app: 'projectyar', version: DATA_VERSION, savedAt: new Date().toISOString(), source: wiz.sourceLabel, data: state,
+      }));
+      backupOk = true;
+    } catch (e) {
+      console.warn('[پروژه‌یار] ذخیره‌ی پشتیبان خودکار ناموفق بود.', e);
+      backupOk = false;
+    }
+    if (!backupOk) {
+      toast('ذخیره‌ی پشتیبان خودکار پیش از جایگزینی ناموفق بود (احتمالاً فضای حافظه‌ی مرورگر پر است)؛ جایگزینی انجام نشد.', 'error');
+      return;
+    }
+    // ۲) گروه‌های استفاده‌شده در فایل: گروه‌های موجود (با حفظ اطلاعات) + گروه‌های جدید
+    const usedFranchiseIds = new Set(r.projects.map((p) => p.franchiseId));
+    const keptFranchises = state.franchises.filter((f) => usedFranchiseIds.has(f.id));
+    const addedFranchises = r.newGroups.map((g) => { const copy = { ...g }; delete copy._key; return copy; });
+    // ۳) رشته‌ها: پیش‌فرض‌ها + رشته‌های سفارشی استفاده‌شده + رشته‌های جدید
+    const builtinIds = new Set(DISCIPLINES.map((d) => d.id));
+    const usedDiscIds = new Set(r.projects.map((p) => p.discipline));
+    const prevCustom = (Array.isArray(state.disciplines) ? state.disciplines : []).filter((d) => !builtinIds.has(d.id) && usedDiscIds.has(d.id));
+    const discMap = new Map();
+    DISCIPLINES.concat(prevCustom, r.newDisciplines).forEach((d) => {
+      if (!discMap.has(d.id)) discMap.set(d.id, { id: d.id, label: d.label, color: d.color });
+    });
+    const nextProjects = r.projects.map((p) => ({ ...p }));
+    state = {
+      version: DATA_VERSION,
+      settings: { ...(state.settings || {}), groupLabel: { ...groupLabel() } },
+      franchises: keptFranchises.concat(addedFranchises),
+      disciplines: Array.from(discMap.values()),
+      projects: nextProjects,
+      tasks: [],
+    };
+    ui.projectFilters = freshProjectFilters();
+    ui.taskFilters = freshTaskFilters();
+    saveMappingForSignature(wiz.mappingSig, wiz.mapping);
+    save();
+    closeModal();
+    toast(`${faNum(nextProjects.length)} فعالیت جایگزین شد؛ پشتیبان خودکار داده‌های قبلی در حافظه‌ی مرورگر ذخیره شد.`, 'success');
+    render();
+  }
+
+  function wizardHeaderNext() {
+    const wiz = importWiz;
+    if (!wiz) return;
+    const rows = wizSheet(wiz).rows;
+    const row = rows[wiz.headerRow];
+    if (!row || !row.some((c) => wizCellText(c) !== '')) {
+      toast('سطر انتخابی خالی است؛ سطری را انتخاب کنید که نام ستون‌ها در آن باشد.', 'error');
+      return;
+    }
+    prepareMappingStep(wiz, { useSaved: true });
+    wiz.step = 'mapping';
+    renderWizard();
+  }
+
+  function wizardMappingNext() {
+    const wiz = importWiz;
+    if (!wiz) return;
+    const issue = mappingIssue(wiz.mapping);
+    if (issue) {
+      refreshWizardMappingUi();
+      toast(issue, 'error');
+      return;
+    }
+    wiz.mappingCache[wiz.mappingSig] = wiz.mapping.slice();
+    saveMappingForSignature(wiz.mappingSig, wiz.mapping);
+    buildPreviewResult(wiz);
+    wiz.step = 'preview';
+    renderWizard();
   }
 
   function decodeCsvBuffer(buffer) {
@@ -3000,6 +3807,21 @@
     return text;
   }
 
+  function readAutoBackupInfo() {
+    try {
+      const raw = localStorage.getItem(AUTO_BACKUP_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      const data = parsed && parsed.data ? parsed.data : parsed;
+      if (!data || typeof data !== 'object') return null;
+      return {
+        raw,
+        savedAt: parsed && parsed.savedAt ? String(parsed.savedAt) : '',
+        projects: Array.isArray(data.projects) ? data.projects.length : 0,
+      };
+    } catch (e) { return null; }
+  }
+
   function handleImportFile(file) {
     if (!file) return;
     const isExcel = isExcelFile(file);
@@ -3010,8 +3832,7 @@
       reader.onload = () => {
         const read = readExcelWorkbook(reader.result, file.name || '');
         if (read.error) { toast(read.error, 'error'); return; }
-        const result = parseProjectRows(read.rows, { source: 'اکسل' });
-        applyImportResult(result, 'اکسل', read.sheetName ? `برگه «${read.sheetName}»` : '');
+        startImportWizard({ kind: 'excel', fileName: file.name || '', sheets: read.sheets });
       };
       reader.onerror = () => toast('خواندن فایل اکسل ناموفق بود.', 'error');
       reader.readAsArrayBuffer(file);
@@ -3019,12 +3840,13 @@
     }
     reader.onload = () => {
       const text = decodeCsvBuffer(reader.result);
-      applyImportResult(parseProjectRows(parseCsvText(text), { source: 'CSV' }), 'CSV');
+      const rows = parseCsvText(text);
+      if (!rows.some((r) => r.some((c) => String(c).trim() !== ''))) { toast('فایل CSV خالی است یا داده‌ای برای واردسازی ندارد.', 'error'); return; }
+      startImportWizard({ kind: 'csv', fileName: file.name || '', sheets: [{ name: 'CSV', rows }] });
     };
     reader.onerror = () => toast('خواندن فایل CSV ناموفق بود.', 'error');
     reader.readAsArrayBuffer(file);
   }
-
   // ردیف‌های قالب نمونه (مشترک بین قالب CSV و Excel)
   function templateRows() {
     const gs = gSingular();
@@ -3175,8 +3997,66 @@
       row.remove();
     },
     'export-data': () => exportData(),
+    'restore-auto-backup': () => {
+      const info = readAutoBackupInfo();
+      if (!info) { toast('پشتیبان خودکاری پیش از جایگزینی ذخیره نشده است.', 'info'); return; }
+      importDataFromText(info.raw);
+    },
     'export-excel-template': () => exportExcelTemplate(),
     'export-csv-template': () => exportCsvTemplate(),
+    'wiz-pick-sheet': (el) => {
+      const wiz = importWiz;
+      if (!wiz) return;
+      const idx = Number(el.dataset.sheet);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= wiz.sheets.length) return;
+      wiz.sheetIdx = idx;
+      wiz.templatePath = false;
+      wiz.mappingCache = {};
+      enterHeaderStep(wiz);
+      renderWizard();
+    },
+    'wiz-pick-header-row': (el) => {
+      const wiz = importWiz;
+      if (!wiz) return;
+      const rows = wizSheet(wiz).rows;
+      const row = Number(el.dataset.row);
+      if (!Number.isInteger(row) || row < 0 || row >= rows.length) return;
+      wiz.headerRow = row;
+      renderWizard();
+    },
+    'wiz-header-next': () => wizardHeaderNext(),
+    'wiz-go-step': (el) => {
+      const wiz = importWiz;
+      if (!wiz) return;
+      const step = el.dataset.step;
+      if (step === 'sheet') {
+        if (wiz.sheets.length > 1) { wiz.step = 'sheet'; renderWizard(); }
+        return;
+      }
+      if (step === 'header') { wiz.step = 'header'; renderWizard(); return; }
+      if (step === 'mapping') { wiz.step = 'mapping'; renderWizard(); return; }
+      if (step === 'preview') {
+        if (wiz.result && !wiz.result.error) { wiz.step = 'preview'; renderWizard(); }
+      }
+    },
+    'wiz-auto-map': () => {
+      const wiz = importWiz;
+      if (!wiz) return;
+      delete wiz.mappingCache[wiz.mappingSig];
+      prepareMappingStep(wiz, { useSaved: false });
+      renderWizard();
+    },
+    'wiz-mapping-next': () => wizardMappingNext(),
+    'wiz-apply': () => {
+      const wiz = importWiz;
+      if (!wiz || !wiz.result || wiz.result.error || !wiz.result.projects.length) return;
+      if (wiz.mode === 'replace') { wiz.step = 'replace-confirm'; renderWizard(); return; }
+      applyWizardAdd(wiz);
+    },
+    'wiz-confirm-replace': () => {
+      const wiz = importWiz;
+      if (wiz) applyWizardReplace(wiz);
+    },
     'reset-data': () => askResetData(),
     'clear-data': () => askClearData(),
     'install-app': async () => {
@@ -3259,6 +4139,38 @@
       const file = el.files && el.files[0];
       el.value = '';
       if (file) handleImportFile(file);
+      return;
+    }
+    if (el.matches('#wiz-header-row')) {
+      const wiz = importWiz;
+      if (!wiz) return;
+      const raw = enDigits(String(el.value || '')).replace(/[^\d]/g, '');
+      const n = parseInt(raw, 10);
+      const rows = wizSheet(wiz).rows;
+      if (!Number.isFinite(n) || n < 1 || n > rows.length) {
+        toast(`شماره‌ی سطر باید عددی بین ۱ تا ${faNum(Math.max(1, rows.length))} باشد.`, 'error');
+        el.value = faNum(wiz.headerRow + 1);
+        try { el.focus(); el.select(); } catch (e) { /* ignore */ }
+        return;
+      }
+      wiz.headerRow = n - 1;
+      renderWizard();
+      return;
+    }
+    if (el.matches('[data-wiz-map]')) {
+      const wiz = importWiz;
+      if (!wiz) return;
+      const idx = Number(el.dataset.wizMap);
+      if (!Number.isInteger(idx) || idx < 0) return;
+      wiz.mapping[idx] = IMPORT_FIELD_IDS.indexOf(el.value) !== -1 ? el.value : '';
+      refreshWizardMappingUi();
+      return;
+    }
+    if (el.matches('[name="wiz-mode"]')) {
+      const wiz = importWiz;
+      if (!wiz) return;
+      wiz.mode = el.value === 'replace' ? 'replace' : 'add';
+      refreshWizardModeUi();
       return;
     }
     if (el.matches('[data-jalali-for]')) { updateJalaliHint(el); return; }
