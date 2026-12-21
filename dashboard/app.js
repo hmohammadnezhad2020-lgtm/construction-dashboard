@@ -11,7 +11,7 @@
      ======================================================================== */
   const STORAGE_KEY = 'py-data-v3';
   const THEME_KEY = 'py-theme';
-  const APP_VERSION = '3.2.0';
+  const APP_VERSION = '3.3.0';
   const DATA_VERSION = 3;
 
   const PROJECT_STATUSES = [
@@ -22,6 +22,36 @@
   ];
   const PROJECT_STATUS_MAP = Object.fromEntries(PROJECT_STATUSES.map((s) => [s.id, s]));
   const PROJECT_STATUS_ORDER = { active: 0, notstarted: 1, onhold: 2, done: 3 };
+
+  // وضعیت اقدامات باقیمانده (پیگیری اقدامات)؛ مستقل از وضعیت خود فعالیت است
+  const ACTION_STATUSES = [
+    { id: 'open', label: 'باز', badge: 'slate', color: '#64748b' },
+    { id: 'following', label: 'در حال پیگیری', badge: 'blue', color: '#3b82f6' },
+    { id: 'overdue', label: 'معوق', badge: 'rose', color: '#ef4444' },
+    { id: 'closed', label: 'بسته‌شده', badge: 'green', color: '#10b981' },
+  ];
+  const ACTION_STATUS_MAP = Object.fromEntries(ACTION_STATUSES.map((s) => [s.id, s]));
+  const ACTION_STATUS_ORDER = { overdue: 0, following: 1, open: 2, closed: 3 };
+  const ACTION_STATUS_ALIASES = {
+    open: ['باز', 'باز است', 'در انتظار', 'در انتظار اقدام', 'در انتظار پیگیری', 'شروع نشده', 'شروع‌نشده', 'open', 'pending', 'new', 'todo', 'to do', 'awaiting'],
+    following: ['در حال پیگیری', 'درحال پیگیری', 'در دست پیگیری', 'در حال اقدام', 'در حال انجام', 'در دست اقدام', 'پیگیری', 'following', 'follow up', 'in progress', 'inprogress', 'doing', 'ongoing', 'under follow up'],
+    closed: ['بسته شده', 'بسته‌شده', 'بسته', 'تکمیل شده', 'تکمیل‌شده', 'انجام شده', 'پایان یافته', 'مختومه', 'closed', 'close', 'done', 'completed', 'complete', 'finished', 'resolved'],
+    overdue: ['معوق', 'معوقه', 'عقب افتاده', 'عقب‌افتاده', 'سررسید گذشته', 'گذشته از موعد', 'دارای تاخیر', 'دارای تأخیر', 'تاخیر', 'تأخیر', 'overdue', 'late', 'delayed', 'past due'],
+  };
+  const actionStatusKey = (v) => normalizeFaText(String(v == null ? '' : v)).replace(/[\s*:：()（）_\-–—.%٪/\\]+/g, '');
+  const ACTION_STATUS_LOOKUP = (() => {
+    const out = {};
+    Object.keys(ACTION_STATUS_ALIASES).forEach((id) => {
+      ACTION_STATUS_ALIASES[id].forEach((a) => { out[actionStatusKey(a)] = id; });
+    });
+    return out;
+  })();
+  const defaultActionStatusForProject = (projectStatus) => (projectStatus === 'done' ? 'closed' : projectStatus === 'active' ? 'following' : projectStatus === 'onhold' ? 'overdue' : 'open');
+  function normalizeActionStatus(raw, projectStatus) {
+    const k = actionStatusKey(raw);
+    if (k && ACTION_STATUS_LOOKUP[k]) return ACTION_STATUS_LOOKUP[k];
+    return defaultActionStatusForProject(projectStatus);
+  }
 
   const DISCIPLINES = [
     { id: 'civil', label: 'عمران', color: '#0d9488' },
@@ -114,6 +144,7 @@
     building: '<rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/>',
     tag: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
     fileSpreadsheet: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/>',
+    clipboardCheck: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
   };
 
   function icon(name, size = 18, strokeWidth = 2) {
@@ -315,41 +346,51 @@
       { id: 'f5', name: 'محوطه و پارکینگ', code: 'SIT-E', city: 'تهران', manager: 'مریم موسوی', phone: '۰۲۱-۸۸۷۷۶۶۱۱', color: '#0284c7', openedAt: d(-280), description: 'پارکینگ طبقاتی، معابر، محوطه‌سازی و تأسیسات مشاعات مجتمع.', createdAt: ago(280 * 24) },
     ];
 
-    const P = (id, title, franchiseId, discipline, contractor, manager, ps, pe, as, ae, pp, ap, status, description) => ({
-      id, title, franchiseId, discipline, contractor, manager,
-      plannedStart: d(ps), plannedEnd: d(pe),
-      actualStart: as == null ? '' : d(as), actualEnd: ae == null ? '' : d(ae),
-      plannedProgress: pp, actualProgress: ap, status, description,
-      createdAt: ago(Math.max(10, -ps) * 24),
-    });
+    const P = (id, title, franchiseId, discipline, contractor, manager, ps, pe, as, ae, pp, ap, status, description, action = null) => {
+      const act = action || {};
+      const actionStatus = ACTION_STATUS_MAP[act.status] ? act.status : defaultActionStatusForProject(status);
+      return {
+        id, title, franchiseId, discipline, contractor, manager,
+        plannedStart: d(ps), plannedEnd: d(pe),
+        actualStart: as == null ? '' : d(as), actualEnd: ae == null ? '' : d(ae),
+        plannedProgress: pp, actualProgress: ap, status,
+        actionStatus,
+        followUpDate: act.follow != null ? d(act.follow) : '',
+        followUpRef: act.ref || '',
+        lastAction: act.action || '',
+        updatedAt: act.updated != null ? d(act.updated) : '',
+        description,
+        createdAt: ago(Math.max(10, -ps) * 24),
+      };
+    };
 
     const projects = [
       // واحد مسکونی A
       P('p1', 'گودبرداری و پایدارسازی جداره', 'f1', 'civil', 'شرکت عمران آبان', 'امیر حسینی', -185, -125, -187, -130, 100, 100, 'done', 'خاکبرداری، اجرای شمع و نیلینگ برای پایدارسازی جداره گود.'),
-      P('p2', 'فونداسیون و اسکلت بتنی برج A', 'f1', 'civil', 'شرکت عمران آبان', 'امیر حسینی', -120, 15, -118, null, 82, 64, 'active', 'اجرای فونداسیون، ستون‌ها و سقف‌های بتنی برج A.'),
+      P('p2', 'فونداسیون و اسکلت بتنی برج A', 'f1', 'civil', 'شرکت عمران آبان', 'امیر حسینی', -120, 15, -118, null, 82, 64, 'active', 'اجرای فونداسیون، ستون‌ها و سقف‌های بتنی برج A.', { status: 'overdue', follow: -2, ref: 'امیر حسینی / دفتر فنی', action: 'پیگیری تأمین میلگرد و برنامه‌ی بتن‌ریزی سقف طبقه‌ی بعد', updated: -1 }),
       P('p3', 'سفت‌کاری و دیوارچینی برج A', 'f1', 'civil', 'پیمانکار ساختمانی پارس', 'حسین محمدنژاد', 20, 80, null, null, 0, 0, 'notstarted', 'دیوارچینی داخلی و خارجی، عایق‌کاری و اجرای بازشوها.'),
-      P('p4', 'لوله‌کشی آب و فاضلاب برج A', 'f1', 'piping', 'تأسیسات نوین', 'سارا احمدی', -75, -10, -73, null, 100, 82, 'active', 'اجرای رایزرها، لوله‌کشی آب سرد و گرم و فاضلاب بهداشتی.'),
-      P('p5', 'نصب آسانسورهای برج A', 'f1', 'mechanical', 'آسانسور البرز', 'حسین محمدنژاد', -40, 30, -38, null, 50, 35, 'onhold', 'نصب و تنظیم آسانسورها؛ به دلیل تأخیر تحویل قطعات متوقف شده است.'),
-      P('p6', 'نازک‌کاری و کف‌پوش واحدها', 'f1', 'civil', 'پیمانکار داخلی آرکا', 'حسین محمدنژاد', -25, 45, -23, null, 35, 37, 'active', 'گچ‌کاری، کف‌سازی، کابینت و پوشش‌های داخلی واحدهای برج A.'),
+      P('p4', 'لوله‌کشی آب و فاضلاب برج A', 'f1', 'piping', 'تأسیسات نوین', 'سارا احمدی', -75, -10, -73, null, 100, 82, 'active', 'اجرای رایزرها، لوله‌کشی آب سرد و گرم و فاضلاب بهداشتی.', { status: 'following', follow: 3, ref: 'سارا احمدی / دفتر فنی', action: 'هماهنگی تست فشار و بازرسی لوله‌کشی رایزرها', updated: -1 }),
+      P('p5', 'نصب آسانسورهای برج A', 'f1', 'mechanical', 'آسانسور البرز', 'حسین محمدنژاد', -40, 30, -38, null, 50, 35, 'onhold', 'نصب و تنظیم آسانسورها؛ به دلیل تأخیر تحویل قطعات متوقف شده است.', { status: 'overdue', follow: -5, ref: 'حسین محمدنژاد / واحد خرید', action: 'مکاتبه با آسانسور البرز برای تعیین تکلیف تحویل قطعات', updated: -2 }),
+      P('p6', 'نازک‌کاری و کف‌پوش واحدها', 'f1', 'civil', 'پیمانکار داخلی آرکا', 'حسین محمدنژاد', -25, 45, -23, null, 35, 37, 'active', 'گچ‌کاری، کف‌سازی، کابینت و پوشش‌های داخلی واحدهای برج A.', { status: 'following', follow: 6, ref: 'حسین محمدنژاد', action: 'تأیید نمونه‌ی کف‌پوش و کابینت توسط کارفرما', updated: -1 }),
       // واحد مسکونی B
       P('p7', 'فونداسیون و اسکلت بتنی برج B', 'f2', 'civil', 'شرکت عمران آبان', 'امیر حسینی', -110, -5, -108, null, 100, 96, 'active', 'اجرای فونداسیون و اسکلت بتنی برج B؛ در مرحله‌ی پایانی.'),
-      P('p8', 'سیستم گرمایش و سرمایش برج B', 'f2', 'mechanical', 'تأسیسات نوین', 'سارا احمدی', -50, 40, -48, null, 48, 48, 'active', 'خرید و نصب چیلر، هواسازها و اجرای کانال‌کشی تأسیسات برج B.'),
+      P('p8', 'سیستم گرمایش و سرمایش برج B', 'f2', 'mechanical', 'تأسیسات نوین', 'سارا احمدی', -50, 40, -48, null, 48, 48, 'active', 'خرید و نصب چیلر، هواسازها و اجرای کانال‌کشی تأسیسات برج B.', { status: 'following', follow: 1, ref: 'سارا احمدی / دفتر فنی', action: 'پیگیری تحویل هواساز طبقه‌ی دوم', updated: 0 }),
       P('p9', 'رنگ و پوشش ضدحریق اسکلت برج B', 'f2', 'painting', 'پوشش صنعتی البرز', 'امیر حسینی', -25, 15, -24, null, 60, 62, 'active', 'رنگ‌آمیزی و پوشش ضدحریق اسکلت و سازه‌های فلزی برج B.'),
-      P('p10', 'عایق‌کاری حرارتی لوله‌ها و کانال‌ها', 'f2', 'painting', 'پوشش صنعتی البرز', 'سارا احمدی', 5, 55, null, null, 0, 0, 'notstarted', 'عایق‌کاری لوله‌ها و کانال‌های تأسیساتی برج B.'),
+      P('p10', 'عایق‌کاری حرارتی لوله‌ها و کانال‌ها', 'f2', 'painting', 'پوشش صنعتی البرز', 'سارا احمدی', 5, 55, null, null, 0, 0, 'notstarted', 'عایق‌کاری لوله‌ها و کانال‌های تأسیساتی برج B.', { status: 'open', follow: 9, ref: 'سارا احمدی', action: 'دریافت استعلام قیمت عایق‌کاری از پیمانکار', updated: -3 }),
       // واحد تجاری
-      P('p11', 'کانال‌کشی و هواسازهای پلاک‌های تجاری', 'f3', 'mechanical', 'تأسیسات نوین', 'سارا احمدی', -20, 50, -18, null, 30, 31, 'active', 'اجرای کانال‌کشی، هواساز و فن‌کویل‌های پلاک‌های تجاری.'),
-      P('p12', 'سیستم اطفای حریق پلاک‌های تجاری', 'f3', 'mechanical', 'ایمن‌سازان آتش', 'سارا احمدی', -10, 45, -8, null, 28, 28, 'active', 'نصب اسپرینکلر، جعبه‌های آتش‌نشانی و سیستم اعلام حریق پلاک‌ها.'),
+      P('p11', 'کانال‌کشی و هواسازهای پلاک‌های تجاری', 'f3', 'mechanical', 'تأسیسات نوین', 'سارا احمدی', -20, 50, -18, null, 30, 31, 'active', 'اجرای کانال‌کشی، هواساز و فن‌کویل‌های پلاک‌های تجاری.', { status: 'following', follow: 4, ref: 'سارا احمدی', action: 'هماهنگی با کارفرما برای تأیید مدل فن‌کویل‌ها', updated: -1 }),
+      P('p12', 'سیستم اطفای حریق پلاک‌های تجاری', 'f3', 'mechanical', 'ایمن‌سازان آتش', 'سارا احمدی', -10, 45, -8, null, 28, 28, 'active', 'نصب اسپرینکلر، جعبه‌های آتش‌نشانی و سیستم اعلام حریق پلاک‌ها.', { status: 'overdue', follow: -3, ref: 'سارا احمدی / ایمنی', action: 'پیگیری تأییدیه‌ی آتش‌نشانی برای اسپرینکلرها', updated: -2 }),
       P('p13', 'احداث معابر و آسفالت محوطه تجاری', 'f3', 'civil', 'شرکت عمران آبان', 'مریم موسوی', -95, -45, -93, -40, 100, 100, 'done', 'زیرسازی، جدول‌گذاری و آسفالت معابر پیرامون پلاک‌های تجاری.'),
-      P('p14', 'روشنایی و نمای شیشه‌ای پلاک‌های تجاری', 'f3', 'electrical', 'برق و صنعت پارس', 'رضا کریمی', -30, 25, -28, null, 48, 52, 'active', 'نورپردازی نما، روشنایی فروشگاه‌ها و تابلوهای فرعی برق.'),
+      P('p14', 'روشنایی و نمای شیشه‌ای پلاک‌های تجاری', 'f3', 'electrical', 'برق و صنعت پارس', 'رضا کریمی', -30, 25, -28, null, 48, 52, 'active', 'نورپردازی نما، روشنایی فروشگاه‌ها و تابلوهای فرعی برق.', { status: 'following', follow: 2, ref: 'رضا کریمی', action: 'ارسال نمونه‌ی چراغ‌های نما برای تأیید کارفرما', updated: -1 }),
       // واحد اداری
-      P('p15', 'پست برق و تابلوی اصلی فشار ضعیف', 'f4', 'electrical', 'برق و صنعت پارس', 'رضا کریمی', -60, 5, -58, null, 80, 70, 'active', 'نصب ترانسفورماتور، تابلوهای اصلی و کابل‌کشی feeders.'),
-      P('p16', 'سیستم هوشمند ساختمان (BMS) و ابزار دقیق', 'f4', 'instrumentation', 'سامانه‌های هوشمند آریا', 'رضا کریمی', -15, 60, -12, null, 30, 33, 'active', 'نصب سنسورها، کنترلرها و یکپارچه‌سازی سامانه BMS.'),
+      P('p15', 'پست برق و تابلوی اصلی فشار ضعیف', 'f4', 'electrical', 'برق و صنعت پارس', 'رضا کریمی', -60, 5, -58, null, 80, 70, 'active', 'نصب ترانسفورماتور، تابلوهای اصلی و کابل‌کشی feeders.', { status: 'following', follow: 0, ref: 'رضا کریمی / هماهنگی برق', action: 'ثبت درخواست انشعاب و هماهنگی بازدید کارشناس', updated: 0 }),
+      P('p16', 'سیستم هوشمند ساختمان (BMS) و ابزار دقیق', 'f4', 'instrumentation', 'سامانه‌های هوشمند آریا', 'رضا کریمی', -15, 60, -12, null, 30, 33, 'active', 'نصب سنسورها، کنترلرها و یکپارچه‌سازی سامانه BMS.', { status: 'open', follow: 12, ref: 'نگار رضایی', action: 'جمع‌آوری پیشنهادهای پیمانکاران BMS', updated: -4 }),
       P('p17', 'روشنایی و شبکه برق دفترها', 'f4', 'electrical', 'برق و صنعت پارس', 'رضا کریمی', -30, 35, -27, null, 40, 38, 'active', 'اجرای روشنایی، پریزهای دفترها و شبکه‌های فشار ضعیف طبقات اداری.'),
-      P('p18', 'پیش‌راه‌اندازی تأسیسات برقی و هوشمند', 'f4', 'precommissioning', 'سامانه‌های هوشمند آریا', 'نگار رضایی', 65, 105, null, null, 0, 0, 'notstarted', 'تست مدارها، راه‌اندازی BMS و تنظیم سناریوهای هوشمند.'),
+      P('p18', 'پیش‌راه‌اندازی تأسیسات برقی و هوشمند', 'f4', 'precommissioning', 'سامانه‌های هوشمند آریا', 'نگار رضایی', 65, 105, null, null, 0, 0, 'notstarted', 'تست مدارها، راه‌اندازی BMS و تنظیم سناریوهای هوشمند.', { status: 'open', follow: 20, ref: 'نگار رضایی', action: 'تعیین چک‌لیست تست‌های پیش‌راه‌اندازی', updated: -1 }),
       // محوطه و پارکینگ
       P('p19', 'دیوار حصار و سردر ورودی', 'f5', 'civil', 'شرکت عمران آبان', 'مریم موسوی', -130, -80, -132, -78, 100, 100, 'done', 'اجرای دیوار حصار پیرامونی، سردر ورودی و اتاق نگهبانی.'),
-      P('p20', 'تهویه و اطفای حریق پارکینگ', 'f5', 'mechanical', 'ایمن‌سازان آتش', 'سارا احمدی', -30, 30, -28, null, 50, 38, 'active', 'نصب فن‌های جت، کانال تهویه و اسپرینکلر پارکینگ طبقاتی.'),
-      P('p21', 'پیش‌راه‌اندازی و تست یکپارچه مجتمع', 'f5', 'precommissioning', 'تأسیسات نوین', 'حسین محمدنژاد', 95, 125, null, null, 0, 0, 'notstarted', 'تست یکپارچه سیستم‌ها، رفع نواقص و آماده‌سازی تحویل موقت مجتمع.'),
+      P('p20', 'تهویه و اطفای حریق پارکینگ', 'f5', 'mechanical', 'ایمن‌سازان آتش', 'سارا احمدی', -30, 30, -28, null, 50, 38, 'active', 'نصب فن‌های جت، کانال تهویه و اسپرینکلر پارکینگ طبقاتی.', { status: 'overdue', follow: -1, ref: 'سارا احمدی / ایمنی', action: 'پیگیری سفارش اسپرینکلر و تأیید نقشه‌ها', updated: -1 }),
+      P('p21', 'پیش‌راه‌اندازی و تست یکپارچه مجتمع', 'f5', 'precommissioning', 'تأسیسات نوین', 'حسین محمدنژاد', 95, 125, null, null, 0, 0, 'notstarted', 'تست یکپارچه سیستم‌ها، رفع نواقص و آماده‌سازی تحویل موقت مجتمع.', { status: 'open', follow: 18, ref: 'حسین محمدنژاد', action: 'برنامه‌ریزی جلسه‌ی هماهنگی تحویل موقت', updated: -2 }),
     ];
 
     const cl = (rows) => rows.map(([text, done]) => ({ id: uid('c'), text, done: !!done }));
@@ -497,6 +538,11 @@
           plannedProgress,
           actualProgress,
           status,
+          actionStatus: normalizeActionStatus(p.actionStatus, status),
+          followUpDate: validDateStr(p.followUpDate) ? p.followUpDate : '',
+          followUpRef: str(p.followUpRef, '').trim().slice(0, 120),
+          lastAction: str(p.lastAction, '').trim().slice(0, 1500),
+          updatedAt: validDateStr(p.updatedAt) ? p.updatedAt : '',
           description: str(p.description, '').slice(0, 1500),
           createdAt: str(p.createdAt, new Date().toISOString()),
         };
@@ -557,6 +603,7 @@
     view: null,
     projectFilters: { q: '', franchise: 'all', discipline: 'all', contractor: 'all', status: 'all' },
     taskFilters: { q: '', franchise: 'all', project: 'all', status: 'all' },
+    followUpFilters: { q: '', franchise: 'all', discipline: 'all', actionStatus: 'all', due: 'all' },
     installPrompt: null,
     lastSaved: new Date(),
     loadWarning: storageOk ? '' : 'ذخیره‌سازی محلی در دسترس نبود؛ داده‌های نمونه بارگذاری شد.',
@@ -564,6 +611,7 @@
 
   const freshProjectFilters = () => ({ q: '', franchise: 'all', discipline: 'all', contractor: 'all', status: 'all' });
   const freshTaskFilters = () => ({ q: '', franchise: 'all', project: 'all', status: 'all' });
+  const freshFollowUpFilters = () => ({ q: '', franchise: 'all', discipline: 'all', actionStatus: 'all', due: 'all' });
 
   /* ---------- نام گروه‌بندی (در تنظیمات قابل تغییر است) ---------- */
   function groupLabel() {
@@ -595,6 +643,19 @@
   /* ---------- کمک‌تابع‌های داده ---------- */
   const getFranchise = (id) => state.franchises.find((f) => f.id === id) || null;
   const getProject = (id) => state.projects.find((p) => p.id === id) || null;
+  function actionStatusOf(p) {
+    const id = p && ACTION_STATUS_MAP[p.actionStatus] ? p.actionStatus : 'open';
+    return ACTION_STATUS_MAP[id];
+  }
+  function followUpDueState(p) {
+    if (!p || !p.followUpDate) return { key: 'none', days: 0 };
+    if (actionStatusOf(p).id === 'closed') return { key: 'closed', days: 0 };
+    const days = diffDays(todayISO(), p.followUpDate);
+    if (days < 0) return { key: 'overdue', days: -days };
+    if (days === 0) return { key: 'today', days: 0 };
+    if (days <= 7) return { key: 'soon', days };
+    return { key: 'later', days };
+  }
   const getTask = (id) => state.tasks.find((t) => t.id === id) || null;
   const franchiseProjects = (fid) => state.projects.filter((p) => p.franchiseId === fid);
   const projectTasks = (pid) => state.tasks.filter((t) => t.projectId === pid);
@@ -742,6 +803,7 @@
       compare: { title: `مقایسه ${gp}`, sub: `مقایسه پیشرفت، تأخیر و وضعیت ${gp}` },
       projects: { title: 'فعالیت‌ها', sub: 'مدیریت فعالیت‌های احداث، پیشرفت برنامه‌ای و واقعی' },
       gantt: { title: 'نمودار گانت', sub: 'نمای زمانی برنامه‌ای و واقعی فعالیت‌های احداث' },
+      followups: { title: 'پیگیری اقدامات', sub: 'میز پیگیری اقدامات باقیمانده؛ وضعیت اقدام، تاریخ پیگیری، مرجع پیگیری و آخرین اقدام' },
       tasks: { title: 'وظایف و چک‌لیست', sub: 'پیگیری وظایف فعالیت‌ها به‌صورت چک‌لیستی' },
       settings: { title: 'تنظیمات و داده‌ها', sub: 'ظاهر، نام گروه‌بندی، پشتیبان‌گیری JSON و واردسازی Excel و CSV' },
     };
@@ -763,9 +825,11 @@
     const b1 = document.querySelector('[data-badge="franchises"]');
     const b2 = document.querySelector('[data-badge="projects"]');
     const b3 = document.querySelector('[data-badge="tasks"]');
+    const b4 = document.querySelector('[data-badge="followups"]');
     if (b1) b1.textContent = faNum(state.franchises.length);
     if (b2) b2.textContent = faNum(state.projects.length);
     if (b3) b3.textContent = faNum(state.tasks.filter((t) => t.status !== 'done').length);
+    if (b4) b4.textContent = faNum(state.projects.filter((p) => actionStatusOf(p).id !== 'closed').length);
   }
 
   function render() {
@@ -1694,6 +1758,186 @@
   }
 
   /* ========================================================================
+     ۱۰.۱) پیگیری اقدامات
+     ======================================================================== */
+  function hasFollowUpFilter() {
+    const f = ui.followUpFilters;
+    return !!(f.q.trim() || f.franchise !== 'all' || f.discipline !== 'all' || f.actionStatus !== 'all' || f.due !== 'all');
+  }
+
+  function followUpCounts() {
+    const counts = { total: state.projects.length, open: 0, following: 0, overdue: 0, closed: 0, dueOverdue: 0 };
+    state.projects.forEach((p) => {
+      const st = actionStatusOf(p).id;
+      counts[st] = (counts[st] || 0) + 1;
+      if (followUpDueState(p).key === 'overdue') counts.dueOverdue += 1;
+    });
+    return counts;
+  }
+
+  function filteredFollowUps() {
+    const f = ui.followUpFilters;
+    const q = normalizeFaText(f.q);
+    return state.projects
+      .filter((p) => {
+        const st = actionStatusOf(p);
+        if (f.franchise !== 'all' && p.franchiseId !== f.franchise) return false;
+        if (f.discipline !== 'all' && p.discipline !== f.discipline) return false;
+        if (f.actionStatus !== 'all' && st.id !== f.actionStatus) return false;
+        if (f.due !== 'all') {
+          const due = followUpDueState(p).key;
+          if (f.due === 'overdue' && due !== 'overdue') return false;
+          if (f.due === 'soon' && due !== 'today' && due !== 'soon') return false;
+          if (f.due === 'none' && due !== 'none') return false;
+        }
+        if (q) {
+          const fr = getFranchise(p.franchiseId);
+          const hay = normalizeFaText([
+            p.title, p.description, p.contractor, p.manager, p.followUpRef, p.lastAction,
+            disciplineLabel(p.discipline), fr ? fr.name : '', fr ? fr.city : '', st.label,
+          ].join(' '));
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const sa = actionStatusOf(a).id;
+        const sb = actionStatusOf(b).id;
+        const so = ACTION_STATUS_ORDER[sa] - ACTION_STATUS_ORDER[sb];
+        if (so) return so;
+        const da = a.followUpDate || '9999-12-31';
+        const db = b.followUpDate || '9999-12-31';
+        if (da !== db) return da.localeCompare(db);
+        return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+      });
+  }
+
+  function followUpDueCell(p) {
+    if (!p.followUpDate) return '<span class="muted">—</span>';
+    const due = followUpDueState(p);
+    let note = '';
+    if (due.key === 'overdue') note = `${faNum(due.days)} روز گذشته`;
+    else if (due.key === 'today') note = 'امروز';
+    else if (due.key === 'soon') note = `${faNum(due.days)} روز مانده`;
+    else if (due.key === 'later') note = `${faNum(due.days)} روز دیگر`;
+    return `<span class="fu-date">${icon('calendar', 13)} ${formatJalali(p.followUpDate)}</span>${note ? `<small class="fu-date-note is-${due.key}">${note}</small>` : ''}`;
+  }
+
+  function followUpStatCard(id, label, count, note, iconName, tone, active) {
+    return `<button type="button" class="fu-stat tone-${tone} ${active ? 'is-active' : ''}" data-action="fu-quick-filter" data-status="${id}" aria-pressed="${active ? 'true' : 'false'}">
+      <span class="fu-stat-icon">${icon(iconName, 19)}</span>
+      <span class="fu-stat-body">
+        <span class="fu-stat-label">${esc(label)}</span>
+        <strong>${faNum(count)}</strong>
+        <small>${esc(note)}</small>
+      </span>
+    </button>`;
+  }
+
+  function renderFollowups() {
+    const f = ui.followUpFilters;
+    const gs = gSingular();
+    const gp = gPlural();
+    const list = filteredFollowUps();
+    const counts = followUpCounts();
+    const hasFilter = hasFollowUpFilter();
+    const options = (items, selected) => items.map((o) => `<option value="${esc(o.value)}" ${o.value === selected ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
+
+    const groupOpts = [{ value: 'all', label: `همه ${gp}` }, ...state.franchises.map((x) => ({ value: x.id, label: x.name }))];
+    const discOpts = [{ value: 'all', label: 'همه رشته‌های کاری' }, ...disciplineList().map((d) => ({ value: d.id, label: d.label }))];
+    const statusOpts = [{ value: 'all', label: 'همه وضعیت‌های اقدام' }, ...ACTION_STATUSES.map((s) => ({ value: s.id, label: s.label }))];
+    const dueOpts = [
+      { value: 'all', label: 'همه وضعیت‌های زمانی' },
+      { value: 'overdue', label: 'پیگیری سررسید گذشته' },
+      { value: 'soon', label: 'پیگیری تا ۷ روز آینده' },
+      { value: 'none', label: 'بدون تاریخ پیگیری' },
+    ];
+
+    const cards = [
+      followUpStatCard('all', 'همه اقدامات', counts.total, `${faNum(counts.total - counts.closed)} مورد باز یا در پیگیری`, 'clipboardCheck', 'teal', f.actionStatus === 'all'),
+      followUpStatCard('open', 'باز', counts.open, 'در انتظار شروع پیگیری', 'inbox', 'slate', f.actionStatus === 'open'),
+      followUpStatCard('following', 'در حال پیگیری', counts.following, 'در دست پیگیری', 'activity', 'blue', f.actionStatus === 'following'),
+      followUpStatCard('overdue', 'معوق', counts.overdue, counts.dueOverdue ? `${faNum(counts.dueOverdue)} مورد با تاریخ پیگیری گذشته` : 'نیازمند پیگیری فوری', 'alert', 'rose', f.actionStatus === 'overdue'),
+      followUpStatCard('closed', 'بسته‌شده', counts.closed, 'اقدامات خاتمه‌یافته', 'checkCircle', 'green', f.actionStatus === 'closed'),
+    ].join('');
+
+    const head = `<div class="section-head">
+        <div><h2>${icon('clipboardCheck', 18)} پیگیری اقدامات</h2><p>${faNum(counts.total)} اقدام • ${faNum(counts.open)} باز • ${faNum(counts.following)} در حال پیگیری • ${faNum(counts.overdue)} معوق • ${faNum(counts.closed)} بسته‌شده</p></div>
+        <div class="section-actions">
+          <button type="button" class="btn btn-ghost btn-sm" data-action="goto" data-view="projects">${icon('hardHat', 15)} فعالیت‌ها</button>
+          <button type="button" class="btn btn-primary" data-action="new-project">${icon('plus', 17)}<span>فعالیت جدید</span></button>
+        </div>
+      </div>
+      <div class="fu-stats" role="group" aria-label="خلاصه و فیلتر سریع وضعیت اقدام">${cards}</div>
+      <div class="card page-toolbar fu-toolbar">
+        <div class="search-box"><span data-icon="search"></span><input id="followup-search" class="input" type="search" placeholder="جستجو در شرح، مرجع پیگیری، مسئول، آخرین اقدام…" value="${esc(f.q)}" data-input="1" data-fufilter="q" autocomplete="off" aria-label="جستجوی پیگیری اقدامات"></div>
+        <div class="select-wrap"><span data-icon="building"></span><select class="input" data-fufilter="franchise" aria-label="فیلتر بر اساس ${esc(gs)}">${options(groupOpts, f.franchise)}</select></div>
+        <div class="select-wrap"><span data-icon="activity"></span><select class="input" data-fufilter="discipline" aria-label="فیلتر بر اساس رشته‌ی کاری">${options(discOpts, f.discipline)}</select></div>
+        <div class="select-wrap"><span data-icon="circle"></span><select class="input" data-fufilter="actionStatus" aria-label="فیلتر بر اساس وضعیت اقدام">${options(statusOpts, f.actionStatus)}</select></div>
+        <div class="select-wrap"><span data-icon="clock"></span><select class="input" data-fufilter="due" aria-label="فیلتر بر اساس وضعیت زمانی پیگیری">${options(dueOpts, f.due)}</select></div>
+        ${hasFilter ? `<button type="button" class="btn btn-ghost btn-sm" data-action="clear-followup-filters">${icon('x', 14)} پاک کردن فیلترها</button>` : ''}
+      </div>
+      <div class="results-note">نمایش <b>${faNum(list.length)}</b> از <b>${faNum(state.projects.length)}</b> اقدام${hasFilter ? ' (فیلترشده)' : ''}${counts.dueOverdue ? ` • <b class="fu-note-danger">${faNum(counts.dueOverdue)}</b> مورد با تاریخ پیگیری گذشته` : ''}</div>`;
+
+    if (!state.projects.length) {
+      return `${head}<div class="card">${emptyState('clipboardCheck', 'هنوز اقدامی برای پیگیری ثبت نشده است', `ابتدا یک فعالیت ایجاد کنید و در فرم آن وضعیت اقدام، تاریخ پیگیری، مرجع پیگیری و آخرین اقدام را وارد نمایید.`, `<button type="button" class="btn btn-primary btn-sm" data-action="new-project">${icon('plus', 15)} ایجاد فعالیت</button>`)}</div>`;
+    }
+
+    if (!list.length) {
+      return `${head}<div class="card">${emptyState('inbox', 'اقدامی با این فیلترها پیدا نشد', `عبارت جستجو یا فیلترهای ${gs}، رشته‌ی کاری، وضعیت اقدام و وضعیت زمانی پیگیری را تغییر دهید.`, `<button type="button" class="btn btn-ghost btn-sm" data-action="clear-followup-filters">${icon('refresh', 15)} پاک کردن فیلترها</button>`)}</div>`;
+    }
+
+    const rows = list.map((p) => {
+      const fr = getFranchise(p.franchiseId);
+      const st = actionStatusOf(p);
+      return `<tr class="${st.id === 'closed' ? 'fu-row-closed' : ''}">
+        <td class="fu-td-title">
+          <button type="button" class="fu-title-btn" data-action="edit-action" data-id="${p.id}" title="ثبت پیگیری برای «${esc(p.title)}»">${esc(p.title)}</button>
+          ${p.description ? `<p class="fu-desc" title="${esc(p.description)}">${esc(p.description)}</p>` : ''}
+        </td>
+        <td><div class="fu-tags">${disciplineChip(p.discipline)}${branchChip(fr)}</div></td>
+        <td class="fu-td-person">
+          ${p.manager ? `<span class="assignee-cell">${avatar(p.manager, 'sm')}<span>${esc(p.manager)}</span></span>` : '<span class="muted">—</span>'}
+          ${p.contractor ? `<small class="fu-contractor" title="${esc(p.contractor)}">${esc(p.contractor)}</small>` : ''}
+        </td>
+        <td class="fu-td-ref">${p.followUpRef ? `<span class="fu-ref">${icon('user', 13)} ${esc(p.followUpRef)}</span>` : '<span class="muted">—</span>'}</td>
+        <td><span class="badge b-${st.badge}">${st.label}</span></td>
+        <td class="fu-td-date">${followUpDueCell(p)}</td>
+        <td class="fu-td-last">${p.lastAction ? `<span title="${esc(p.lastAction)}">${esc(p.lastAction)}</span>` : '<span class="muted">اقدامی ثبت نشده</span>'}</td>
+        <td class="fu-td-date">${p.updatedAt ? `<span class="fu-date">${icon('clock', 13)} ${formatJalali(p.updatedAt)}</span>` : '<span class="muted">—</span>'}</td>
+        <td>
+          <div class="fu-actions">
+            <button type="button" class="btn btn-soft btn-sm" data-action="edit-action" data-id="${p.id}" title="ثبت پیگیری اقدام">${icon('activity', 15)} ثبت پیگیری</button>
+            <button type="button" class="icon-btn sm" data-action="edit-project" data-id="${p.id}" title="ویرایش فعالیت" aria-label="ویرایش ${esc(p.title)}">${icon('edit', 16)}</button>
+            <button type="button" class="icon-btn sm danger" data-action="delete-project" data-id="${p.id}" title="حذف فعالیت" aria-label="حذف ${esc(p.title)}">${icon('trash', 16)}</button>
+          </div>
+        </td>
+      </tr>`;
+    }).join('');
+
+    const table = `<div class="card fu-table-card">
+      <div class="fu-table-wrap" tabindex="0" role="region" aria-label="جدول پیگیری اقدامات">
+        <table class="table fu-table">
+          <thead><tr>
+            <th>شرح</th>
+            <th>رشته / گروه</th>
+            <th>مسئول</th>
+            <th>مرجع پیگیری</th>
+            <th>وضعیت اقدام</th>
+            <th>تاریخ پیگیری</th>
+            <th>آخرین اقدام انجام‌شده</th>
+            <th>تاریخ بروزرسانی</th>
+            <th>عملیات</th>
+          </tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>`;
+
+    return `${head}${table}`;
+  }
+
+  /* ========================================================================
      ۱۱) تنظیمات و داده‌ها
      ======================================================================== */
   function renderSettings() {
@@ -1729,7 +1973,8 @@
     const csvCols = [
       'عنوان فعالیت *', gs, 'رشته کاری', 'پیمانکار', 'مسئول',
       'تاریخ شروع برنامه‌ای', 'تاریخ پایان برنامه‌ای', 'تاریخ شروع واقعی', 'تاریخ پایان واقعی',
-      'پیشرفت برنامه‌ای', 'پیشرفت واقعی', 'وضعیت', 'توضیحات',
+      'پیشرفت برنامه‌ای', 'پیشرفت واقعی', 'وضعیت', 'وضعیت اقدام',
+      'تاریخ پیگیری', 'مرجع پیگیری‌کننده', 'آخرین اقدام انجام‌شده', 'تاریخ بروزرسانی', 'توضیحات',
     ].map((c) => `<span class="chip">${esc(c)}</span>`).join('');
 
     return `<div class="section-head">
@@ -2036,6 +2281,7 @@
       plannedStart: todayISO(), plannedEnd: addDays(30),
       actualStart: '', actualEnd: '',
       plannedProgress: 0, actualProgress: 0, status: 'notstarted', description: '',
+      actionStatus: 'open', followUpDate: '', followUpRef: '', lastAction: '', updatedAt: '',
     };
     openModal(`${modalHead(editing ? 'ویرایش فعالیت' : 'تعریف فعالیت جدید', editing ? 'مشخصات، تاریخ‌ها و درصد پیشرفت برنامه‌ای و واقعی فعالیت را به‌روزرسانی کنید.' : `${gs}، رشته‌ی کاری، پیمانکار، تاریخ‌ها و درصد پیشرفت فعالیت احداث را مشخص کنید.`)}
       <form id="project-form" novalidate>
@@ -2112,6 +2358,36 @@
               </select>
               <span class="hint">اگر وضعیت را «تکمیل» انتخاب کنید، پیشرفت واقعی به‌صورت خودکار ۱۰۰٪ می‌شود.</span>
             </div>
+            <div class="field full form-subhead">
+              <strong>پیگیری اقدام</strong>
+              <span class="hint">وضعیت اقدام باقیمانده، تاریخ پیگیری، مرجع پیگیری‌کننده و آخرین اقدام انجام‌شده را اینجا یا از نمای «پیگیری اقدامات» ثبت کنید.</span>
+            </div>
+            <div class="field">
+              <label for="pf-action-status">وضعیت اقدام</label>
+              <select class="input" id="pf-action-status" name="actionStatus">
+                ${ACTION_STATUSES.map((s) => `<option value="${s.id}" ${s.id === (p.actionStatus || 'open') ? 'selected' : ''}>${s.label}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label for="pf-followup-date">تاریخ پیگیری</label>
+              <input class="input" id="pf-followup-date" name="followUpDate" type="date" value="${esc(p.followUpDate || '')}" data-jalali-for="pf-followup-date-hint">
+              <span class="jalali-hint" id="pf-followup-date-hint"></span>
+              <span class="field-error" id="pf-followup-date-err"></span>
+            </div>
+            <div class="field">
+              <label for="pf-followup-ref">مرجع پیگیری‌کننده</label>
+              <input class="input" id="pf-followup-ref" name="followUpRef" type="text" maxlength="120" value="${esc(p.followUpRef || '')}" placeholder="نام شخص، واحد یا مرجع پیگیری" list="people-list" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="pf-updated-at">تاریخ بروزرسانی</label>
+              <input class="input" id="pf-updated-at" name="updatedAt" type="date" value="${esc(p.updatedAt || '')}" data-jalali-for="pf-updated-at-hint">
+              <span class="jalali-hint" id="pf-updated-at-hint"></span>
+              <span class="field-error" id="pf-updated-at-err"></span>
+            </div>
+            <div class="field full">
+              <label for="pf-last-action">آخرین اقدام انجام‌شده</label>
+              <textarea class="input" id="pf-last-action" name="lastAction" rows="2" maxlength="1500" placeholder="خلاصه‌ی آخرین اقدام پیگیری یا مکاتبه…">${esc(p.lastAction || '')}</textarea>
+            </div>
             <div class="field full">
               <label for="pf-desc">توضیحات</label>
               <textarea class="input" id="pf-desc" name="description" rows="2" maxlength="1500" placeholder="شرح کار، محدوده فعالیت و نکات مهم…">${esc(p.description)}</textarea>
@@ -2177,12 +2453,27 @@
     fieldError('pf-aend-err', aendMsg);
     if (aendBad) bad = true;
 
+    const followUpDate = String(fd.get('followUpDate') || '');
+    const actionUpdatedAt = String(fd.get('updatedAt') || '');
+    const fuInput = form.querySelector('#pf-followup-date');
+    const auInput = form.querySelector('#pf-updated-at');
+    const fuBad = !!followUpDate && !validDateStr(followUpDate);
+    const auBad = !!actionUpdatedAt && !validDateStr(actionUpdatedAt);
+    markInvalid(fuInput, fuBad);
+    fieldError('pf-followup-date-err', fuBad ? 'تاریخ پیگیری معتبر نیست.' : '');
+    if (fuBad) bad = true;
+    markInvalid(auInput, auBad);
+    fieldError('pf-updated-at-err', auBad ? 'تاریخ بروزرسانی معتبر نیست.' : '');
+    if (auBad) bad = true;
+
     if (!title) { titleInput.focus(); }
     if (bad) {
       if (!title) return;
       if (pstartBad) { pstartInput.focus(); return; }
       if (pendBad) { pendInput.focus(); return; }
       if (aendBad) { aendInput.focus(); return; }
+      if (fuBad) { fuInput.focus(); return; }
+      if (auBad) { auInput.focus(); return; }
       return;
     }
     if (!title) return;
@@ -2206,6 +2497,11 @@
       plannedProgress,
       actualProgress,
       status,
+      actionStatus: ACTION_STATUS_MAP[fd.get('actionStatus')] ? String(fd.get('actionStatus')) : 'open',
+      followUpDate: validDateStr(followUpDate) ? followUpDate : '',
+      followUpRef: String(fd.get('followUpRef') || '').trim().slice(0, 120),
+      lastAction: String(fd.get('lastAction') || '').trim().slice(0, 1500),
+      updatedAt: validDateStr(actionUpdatedAt) ? actionUpdatedAt : '',
       description: String(fd.get('description') || '').trim().slice(0, 1500),
     };
     const editId = form.dataset.id || '';
@@ -2220,6 +2516,84 @@
     }
     save();
     closeModal();
+    render();
+  }
+
+  /* ---------------------------------------------------------------- پیگیری اقدام */
+  function openActionModal(id) {
+    const p = id ? getProject(id) : null;
+    if (!p) return;
+    const f = getFranchise(p.franchiseId);
+    const st = actionStatusOf(p);
+    const updatedDefault = p.updatedAt || todayISO();
+    openModal(`${modalHead('ثبت پیگیری اقدام', `«${p.title}»`)}
+      <form id="action-form" data-id="${esc(p.id)}" novalidate>
+        <div class="modal-body">
+          <div class="action-context">
+            ${branchChip(f)}
+            ${disciplineChip(p.discipline)}
+            <span class="action-context-meta">${icon('user', 14)} ${esc(p.manager || 'بدون مسئول')}</span>
+            <span class="badge no-dot b-${st.badge}">${st.label}</span>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="af-status">وضعیت اقدام</label>
+              <select class="input" id="af-status" name="actionStatus">
+                ${ACTION_STATUSES.map((s) => `<option value="${s.id}" ${s.id === st.id ? 'selected' : ''}>${s.label}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label for="af-followup">تاریخ پیگیری</label>
+              <input class="input" id="af-followup" name="followUpDate" type="date" value="${esc(p.followUpDate || '')}" data-jalali-for="af-followup-hint">
+              <span class="jalali-hint" id="af-followup-hint"></span>
+            </div>
+            <div class="field">
+              <label for="af-ref">مرجع پیگیری‌کننده</label>
+              <input class="input" id="af-ref" name="followUpRef" type="text" maxlength="120" value="${esc(p.followUpRef || '')}" placeholder="نام شخص، واحد یا مرجع پیگیری" list="people-list" autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="af-updated">تاریخ بروزرسانی</label>
+              <input class="input" id="af-updated" name="updatedAt" type="date" value="${esc(updatedDefault)}" data-jalali-for="af-updated-hint">
+              <span class="jalali-hint" id="af-updated-hint"></span>
+            </div>
+            <div class="field full">
+              <label for="af-last-action">آخرین اقدام انجام‌شده</label>
+              <textarea class="input" id="af-last-action" name="lastAction" rows="3" maxlength="1500" placeholder="خلاصه‌ی آخرین اقدام پیگیری، مکاتبه یا نتیجه‌ی جلسه…">${esc(p.lastAction || '')}</textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost push" data-action="close-modal">انصراف</button>
+          <button type="submit" class="btn btn-primary">${icon('check', 16)} ثبت پیگیری</button>
+        </div>
+      </form>`, {
+      label: 'ثبت پیگیری اقدام',
+      onMount: (root) => {
+        refreshDatalist('people-list', allPeople());
+        root.querySelectorAll('input[data-jalali-for]').forEach(updateJalaliHint);
+      },
+    });
+  }
+
+  function submitActionForm(form) {
+    const p = getProject(form.dataset.id || '');
+    if (!p) { closeModal(); return; }
+    const fd = new FormData(form);
+    const followUpDate = String(fd.get('followUpDate') || '');
+    const updatedRaw = String(fd.get('updatedAt') || '');
+    if (followUpDate && !validDateStr(followUpDate)) { toast('تاریخ پیگیری معتبر نیست.', 'error'); return; }
+    if (updatedRaw && !validDateStr(updatedRaw)) { toast('تاریخ بروزرسانی معتبر نیست.', 'error'); return; }
+    const actionStatus = ACTION_STATUS_MAP[fd.get('actionStatus')] ? String(fd.get('actionStatus')) : 'open';
+    Object.assign(p, {
+      actionStatus,
+      followUpDate: followUpDate || '',
+      followUpRef: String(fd.get('followUpRef') || '').trim().slice(0, 120),
+      lastAction: String(fd.get('lastAction') || '').trim().slice(0, 1500),
+      updatedAt: updatedRaw || todayISO(),
+    });
+    save();
+    closeModal();
+    toast(`پیگیری اقدام «${p.title}» ثبت شد.`, 'success');
     render();
   }
 
@@ -2578,6 +2952,7 @@
         state = seedData();
         ui.projectFilters = freshProjectFilters();
         ui.taskFilters = freshTaskFilters();
+        ui.followUpFilters = freshFollowUpFilters();
         save();
         toast('داده‌های نمونه بازنشانی شد.', 'success');
         render();
@@ -2595,6 +2970,7 @@
         state = { version: DATA_VERSION, settings: { groupLabel: { ...groupLabel() } }, franchises: [], disciplines: DISCIPLINES.map((d) => ({ ...d })), projects: [], tasks: [] };
         ui.projectFilters = freshProjectFilters();
         ui.taskFilters = freshTaskFilters();
+        ui.followUpFilters = freshFollowUpFilters();
         save();
         toast('همه داده‌ها حذف شدند.', 'success');
         render();
@@ -2622,6 +2998,11 @@
     { id: 'plannedProgress', label: 'درصد برنامه‌ای' },
     { id: 'actualProgress', label: 'درصد واقعی' },
     { id: 'status', label: 'وضعیت' },
+    { id: 'actionStatus', label: 'وضعیت اقدام' },
+    { id: 'followUpDate', label: 'تاریخ پیگیری' },
+    { id: 'followUpRef', label: 'مرجع پیگیری‌کننده' },
+    { id: 'lastAction', label: 'آخرین اقدام انجام‌شده' },
+    { id: 'updatedAt', label: 'تاریخ بروزرسانی' },
     { id: 'description', label: 'توضیحات' },
   ];
   const IMPORT_FIELD_IDS = IMPORT_FIELDS.map((f) => f.id);
@@ -2643,6 +3024,11 @@
     plannedProgress: ['پیشرفت برنامه ای', 'درصد پیشرفت برنامه ای', 'درصد برنامه ای', 'پیشرفت برنامه', 'درصد پیشرفت برنامه', 'پیشرفت برنامه ریزی شده', 'planned progress', 'planned percent', 'planned progress percent', 'planned', 'plan progress'],
     actualProgress: ['پیشرفت واقعی', 'درصد پیشرفت واقعی', 'درصد پیشرفت', 'درصد واقعی', 'درصد انجام', 'میزان پیشرفت', 'پیشرفت فعلی', 'پیشرفت', 'actual progress', 'actual percent', 'actual progress percent', 'progress', 'percent complete', 'percent', 'actual', 'complete'],
     status: ['وضعیت', 'وضعیت فعالیت', 'وضعیت اجرا', 'status', 'state'],
+    actionStatus: ['وضعیت اقدام', 'وضعیت اقدامات', 'وضعیت پیگیری', 'وضعیت پیگیری اقدام', 'وضعیت اقدام باقیمانده', 'action status', 'action state', 'follow up status', 'followup status', 'follow-up status'],
+    followUpDate: ['تاریخ پیگیری', 'تاریخ پیگیری بعدی', 'تاریخ پیگیری مجدد', 'تاریخ پیگیری اقدام', 'موعد پیگیری', 'تاریخ موعد پیگیری', 'تاریخ سررسید پیگیری', 'follow up date', 'followup date', 'follow-up date', 'next follow up', 'next followup', 'follow up', 'followup'],
+    followUpRef: ['مرجع پیگیری کننده', 'مرجع پیگیری‌کننده', 'مرجع پیگیری', 'مرجع پیگیری اقدام', 'پیگیری کننده', 'پیگیری‌کننده', 'مسئول پیگیری', 'فرد پیگیری کننده', 'مرجع', 'پیگیر', 'follow up ref', 'followup ref', 'follow up reference', 'follow up by', 'followup by', 'follow up owner', 'reference', 'ref'],
+    lastAction: ['آخرین اقدام انجام شده', 'آخرین اقدام انجام‌شده', 'آخرین اقدام', 'اقدام انجام شده', 'اقدام انجام‌شده', 'اقدامات صورت گرفته', 'اقدام صورت گرفته', 'اقدامات انجام شده', 'اقدام انجام‌شده', 'شرح اقدام', 'شرح آخرین اقدام', 'آخرین وضعیت اقدام', 'نتیجه پیگیری', 'last action', 'last action taken', 'action taken', 'actions taken', 'latest action', 'follow up result', 'followup result'],
+    updatedAt: ['تاریخ بروزرسانی', 'تاریخ بروز رسانی', 'تاریخ به روزرسانی', 'تاریخ به روز رسانی', 'تاریخ بهروزرسانی', 'تاریخ بهروز رسانی', 'تاریخ آخرین بروزرسانی', 'تاریخ آخرین بروز رسانی', 'آخرین بروزرسانی', 'آخرین بروز رسانی', 'تاریخ اپدیت', 'تاریخ آپدیت', 'updated at', 'updated', 'update date', 'updated date', 'last update', 'last updated', 'last updated date', 'last update date'],
     description: ['توضیحات', 'توضیح', 'شرح', 'ملاحظات', 'یادداشت', 'description', 'desc', 'notes', 'note', 'comment', 'comments', 'remarks'],
   };
   const CSV_GROUP_ALIASES = ['واحد', 'واحدها', 'واحدها', 'گروه', 'گروه بندی', 'گروه ها', 'ناحیه', 'نواحی', 'بلوک', 'فاز', 'برج', 'تاور', 'رشته', 'رشته ها', 'پیمانکار', 'پیمانکاران', 'unit', 'units', 'group', 'groups', 'zone', 'zones', 'block', 'blocks', 'building', 'buildings', 'tower', 'towers', 'phase', 'phases'];
@@ -2708,6 +3094,13 @@
     if (groupKeys.indexOf(key) !== -1) return 'group';
     const has = (re) => re.test(key);
     if (has(/کد|شماره|ردیف|code|^id$|^no$/)) return null;
+    if (has(/بروز|بهروز|آپدیت|اپدیت|update/)) return 'updatedAt';
+    if (has(/پیگیری|پیگیر|اقدام|followup|action/)) {
+      if (has(/مرجع|پیگیریکننده|مسئولپیگیری|پیگیر$|ref|by|owner/)) return 'followUpRef';
+      if (has(/تاریخ|موعد|سررسید|date|due/)) return 'followUpDate';
+      if (has(/وضعیت|status|state/)) return 'actionStatus';
+      if (has(/آخرین|اقدامات|اقدام|انجامشده|صورتگرفته|last|taken|result|نتیجه/)) return 'lastAction';
+    }
     if (has(/پیشرفت|progress|percent|درصد/)) return has(/برنامه|plan/) ? 'plannedProgress' : 'actualProgress';
     if (has(/شروع|start|begin/)) return has(/واقع|actual|real|اجرا/) ? 'actualStart' : 'plannedStart';
     if (has(/پایان|اتمام|خاتمه|end|finish/)) return has(/واقع|actual|real|اجرا/) ? 'actualEnd' : 'plannedEnd';
@@ -2835,6 +3228,11 @@
     if (!key) return null;
     return CSV_STATUS_LOOKUP[key] || null;
   }
+  function mapImportActionStatus(raw) {
+    const key = actionStatusKey(raw);
+    if (!key) return null;
+    return ACTION_STATUS_LOOKUP[key] || null;
+  }
 
   // تشخیص رشته‌ی کاری شناخته‌شده (نام مستعار/الگو)؛ در صورت نبود تطابق null برمی‌گرداند تا رشته‌ی جدید ساخته شود
   function matchImportDiscipline(raw) {
@@ -2933,6 +3331,8 @@
       ['plannedEnd', 'پایان برنامه‌ای'],
       ['actualStart', 'شروع واقعی'],
       ['actualEnd', 'پایان واقعی'],
+      ['followUpDate', 'پیگیری'],
+      ['updatedAt', 'بروزرسانی'],
     ];
     const pctFields = [
       ['plannedProgress', 'درصد برنامه‌ای'],
@@ -3020,6 +3420,13 @@
       }
       if (status === 'done') actualProgress = 100;
 
+      const actionStatusRaw = getVal(row, 'actionStatus');
+      const importedActionStatus = mapImportActionStatus(actionStatusRaw);
+      const actionStatus = importedActionStatus || defaultActionStatusForProject(status);
+      const actionStatusKnown = !actionStatusRaw || !!importedActionStatus;
+      const followUpRef = getVal(row, 'followUpRef').replace(/\s+/g, ' ').slice(0, 120);
+      const lastAction = getVal(row, 'lastAction').replace(/\s+/g, ' ').slice(0, 1500);
+
       const contractor = getVal(row, 'contractor').replace(/\s+/g, ' ').slice(0, 120);
       const manager = getVal(row, 'manager').replace(/\s+/g, ' ').slice(0, 100);
       const description = getVal(row, 'description').slice(0, 1500);
@@ -3045,6 +3452,11 @@
         plannedProgress,
         actualProgress,
         status,
+        actionStatus,
+        followUpDate: dates.followUpDate || '',
+        followUpRef,
+        lastAction,
+        updatedAt: dates.updatedAt || '',
         description,
         createdAt: new Date().toISOString(),
       });
@@ -3065,6 +3477,12 @@
           plannedProgress,
           actualProgress,
           statusLabel: (PROJECT_STATUS_MAP[status] || PROJECT_STATUS_MAP.notstarted).label,
+          actionStatusLabel: (ACTION_STATUS_MAP[actionStatus] || ACTION_STATUS_MAP.open).label,
+          actionStatusKnown,
+          followUpDate: dates.followUpDate || '',
+          followUpRef,
+          lastAction,
+          updatedAt: dates.updatedAt || '',
           description,
         });
       }
@@ -3587,6 +4005,11 @@
         <td dir="ltr" class="wiz-td-date">${wizDash(p.actualStart)}<br>${wizDash(p.actualEnd)}</td>
         <td class="wiz-td-pct">${faNum(p.plannedProgress)}٪<br>${faNum(p.actualProgress)}٪</td>
         <td>${esc(p.statusLabel)}</td>
+        <td>${esc(p.actionStatusLabel || '')}${p.actionStatusKnown === false ? '<br><small class="muted">نامشخص (پیش‌فرض)</small>' : ''}</td>
+        <td dir="ltr" class="wiz-td-date">${wizDash(p.followUpDate)}</td>
+        <td>${wizDash(p.followUpRef)}</td>
+        <td class="wiz-td-desc" title="${esc(p.lastAction || '')}">${p.lastAction ? esc(p.lastAction.length > 30 ? p.lastAction.slice(0, 30) + '…' : p.lastAction) : '<span class="wiz-dash">—</span>'}</td>
+        <td dir="ltr" class="wiz-td-date">${wizDash(p.updatedAt)}</td>
         <td class="wiz-td-desc" title="${esc(p.description)}">${p.description ? esc(p.description.length > 36 ? p.description.slice(0, 36) + '…' : p.description) : '<span class="wiz-dash">—</span>'}</td>
       </tr>`).join('');
 
@@ -3595,7 +4018,8 @@
         <table class="wiz-table">
           <thead><tr>
             <th>ردیف</th><th>عنوان فعالیت</th><th>${esc(gs)} / گروه</th><th>رشته‌ی کاری</th><th>پیمانکار</th><th>مسئول</th>
-            <th>برنامه‌ای (شروع / پایان)</th><th>واقعی (شروع / پایان)</th><th>پیشرفت برنامه‌ای / واقعی</th><th>وضعیت</th><th>توضیحات</th>
+            <th>برنامه‌ای (شروع / پایان)</th><th>واقعی (شروع / پایان)</th><th>پیشرفت برنامه‌ای / واقعی</th><th>وضعیت</th>
+            <th>وضعیت اقدام</th><th>تاریخ پیگیری</th><th>مرجع پیگیری</th><th>آخرین اقدام انجام‌شده</th><th>تاریخ بروزرسانی</th><th>توضیحات</th>
           </tr></thead>
           <tbody>${previewRowsHtml}</tbody>
         </table>
@@ -3709,6 +4133,7 @@
       if (!state.disciplines.some((x) => x.id === d.id)) state.disciplines.push({ id: d.id, label: d.label, color: d.color });
     });
     r.projects.forEach((p) => { state.projects.push(p); });
+    ui.followUpFilters = freshFollowUpFilters();
     saveMappingForSignature(wiz.mappingSig, wiz.mapping);
     save();
     closeModal();
@@ -3757,6 +4182,7 @@
     };
     ui.projectFilters = freshProjectFilters();
     ui.taskFilters = freshTaskFilters();
+    ui.followUpFilters = freshFollowUpFilters();
     saveMappingForSignature(wiz.mappingSig, wiz.mapping);
     save();
     closeModal();
@@ -3857,12 +4283,12 @@
         return `${j.jy}/${pad2(j.jm)}/${pad2(j.jd)}`;
       } catch (e) { return ''; }
     };
-    const headers = ['عنوان فعالیت', gs, 'رشته کاری', 'پیمانکار', 'مسئول', 'تاریخ شروع برنامه‌ای', 'تاریخ پایان برنامه‌ای', 'تاریخ شروع واقعی', 'تاریخ پایان واقعی', 'پیشرفت برنامه‌ای', 'پیشرفت واقعی', 'وضعیت', 'توضیحات'];
+    const headers = ['عنوان فعالیت', gs, 'رشته کاری', 'پیمانکار', 'مسئول', 'تاریخ شروع برنامه‌ای', 'تاریخ پایان برنامه‌ای', 'تاریخ شروع واقعی', 'تاریخ پایان واقعی', 'پیشرفت برنامه‌ای', 'پیشرفت واقعی', 'وضعیت', 'وضعیت اقدام', 'تاریخ پیگیری', 'مرجع پیگیری کننده', 'آخرین اقدام انجام شده', 'تاریخ بروزرسانی', 'توضیحات'];
     const rows = [
       headers,
-      ['فونداسیون و اسکلت بتنی', `${gs} نمونه ۱`, 'عمران', 'شرکت عمران آبان', 'امیر حسینی', isoToJalaliSlash(addDays(-30)), isoToJalaliSlash(addDays(20)), isoToJalaliSlash(addDays(-28)), '', 60, 45, 'در حال انجام', 'نمونه ردیف در حال انجام با تاریخ شمسی'],
-      ['نصب روشنایی و تابلوهای برق', `${gs} نمونه ۲`, 'برق', 'برق و صنعت پارس', 'رضا کریمی', isoToJalaliSlash(addDays(-60)), isoToJalaliSlash(addDays(-10)), isoToJalaliSlash(addDays(-58)), isoToJalaliSlash(addDays(-8)), 100, 100, 'تکمیل', 'نمونه ردیف تکمیل‌شده'],
-      ['تست و راه‌اندازی تجهیزات', `${gs} نمونه ۱`, 'پیش‌راه‌اندازی', '', 'حسین محمدنژاد', addDays(5), addDays(25), '', '', 0, 0, 'شروع‌نشده', 'نمونه با تاریخ میلادی'],
+      ['فونداسیون و اسکلت بتنی', `${gs} نمونه ۱`, 'عمران', 'شرکت عمران آبان', 'امیر حسینی', isoToJalaliSlash(addDays(-30)), isoToJalaliSlash(addDays(20)), isoToJalaliSlash(addDays(-28)), '', 60, 45, 'در حال انجام', 'در حال پیگیری', isoToJalaliSlash(addDays(3)), 'امیر حسینی / دفتر فنی', 'پیگیری تأمین میلگرد و تأیید نقشه‌های اجرایی', addDays(-1), 'نمونه ردیف در حال انجام با تاریخ شمسی'],
+      ['نصب روشنایی و تابلوهای برق', `${gs} نمونه ۲`, 'برق', 'برق و صنعت پارس', 'رضا کریمی', isoToJalaliSlash(addDays(-60)), isoToJalaliSlash(addDays(-10)), isoToJalaliSlash(addDays(-58)), isoToJalaliSlash(addDays(-8)), 100, 100, 'تکمیل', 'بسته‌شده', '', 'رضا کریمی', 'تحویل مدارک و تست نهایی روشنایی انجام شد', addDays(-8), 'نمونه ردیف تکمیل‌شده'],
+      ['تست و راه‌اندازی تجهیزات', `${gs} نمونه ۱`, 'پیش‌راه‌اندازی', '', 'حسین محمدنژاد', addDays(5), addDays(25), '', '', 0, 0, 'شروع‌نشده', 'باز', addDays(12), 'حسین محمدنژاد', 'هماهنگی جلسه‌ی راه‌اندازی با پیمانکار', addDays(-2), 'نمونه با تاریخ میلادی'],
     ];
     return { headers, rows };
   }
@@ -3924,6 +4350,11 @@
     render();
     const s = $('#project-search'); if (s) s.focus({ preventScroll: true });
   }
+  function clearFollowUpFilters() {
+    ui.followUpFilters = freshFollowUpFilters();
+    render();
+    const s = $('#followup-search'); if (s) s.focus({ preventScroll: true });
+  }
 
   function toggleTaskDone(id) {
     const t = getTask(id);
@@ -3977,6 +4408,14 @@
     'toggle-task-done': (el) => toggleTaskDone(el.dataset.id),
     'clear-task-filters': () => clearTaskFilters(),
     'clear-project-filters': () => clearProjectFilters(),
+    'clear-followup-filters': () => clearFollowUpFilters(),
+    'fu-quick-filter': (el) => {
+      const id = el.dataset.status || 'all';
+      ui.followUpFilters.actionStatus = id === 'all' ? 'all' : (ACTION_STATUS_MAP[id] ? id : 'all');
+      render();
+    },
+    'edit-action': (el) => openActionModal(el.dataset.id),
+    'new-followup': (el) => openActionModal(el.dataset.id),
     'cl-add': () => {
       const editor = $('#cl-editor');
       if (!editor) return;
@@ -4189,6 +4628,16 @@
       render();
       return;
     }
+    if (el.matches('[data-fufilter]')) {
+      const key = el.dataset.fufilter;
+      if (key === 'q') return;
+      if (key === 'franchise' || key === 'discipline' || key === 'actionStatus' || key === 'due') {
+        ui.followUpFilters[key] = el.value;
+        if (key === 'franchise' || key === 'discipline') ui.followUpFilters[key] = el.value || 'all';
+        render();
+      }
+      return;
+    }
     if (el.matches('#pf-status')) {
       const form = el.closest('form');
       const range = form && form.querySelector('#pf-actual');
@@ -4256,6 +4705,11 @@
       scheduleSearchRender();
       return;
     }
+    if (el.matches('[data-fufilter="q"]')) {
+      ui.followUpFilters.q = el.value;
+      scheduleSearchRender();
+      return;
+    }
   }
 
   function onDocumentSubmit(event) {
@@ -4296,6 +4750,7 @@
     }
     if (form.id === 'franchise-form') { event.preventDefault(); submitFranchiseForm(form); return; }
     if (form.id === 'project-form') { event.preventDefault(); submitProjectForm(form); return; }
+    if (form.id === 'action-form') { event.preventDefault(); submitActionForm(form); return; }
     if (form.id === 'task-form') { event.preventDefault(); submitTaskForm(form); return; }
     if (form.matches('[data-add-check]')) {
       event.preventDefault();
@@ -4375,6 +4830,7 @@
     franchises: renderFranchises,
     compare: renderCompare,
     projects: renderProjects,
+    followups: renderFollowups,
     gantt: renderGantt,
     tasks: renderTasks,
     settings: renderSettings,
