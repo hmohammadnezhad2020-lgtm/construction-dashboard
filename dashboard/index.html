@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="description" content="پروژه‌یار: داشبورد فارسی و آفلاین مدیریت پروژه‌ی احداث با واحدها و رشته‌های کاری پویا، پیشرفت برنامه‌ای و واقعی، نمودار S، گانت، پیگیری اقدامات، پشتیبان‌گیری JSON و واردسازی Excel و CSV با ویزارد تطبیق ستون‌ها و پیش‌نمایش.">
+  <meta name="description" content="پروژه‌یار: داشبورد فارسی و آفلاین مدیریت پروژه‌ی احداث با سه واحد ثابت (واحد آب WTPG، واحد آبگیر SWI و واحد هوای شماره یک ASU1)، رشته‌های کاری، پیشرفت برنامه‌ای و واقعی، نمودار S، گانت، پیگیری اقدامات، پشتیبان‌گیری JSON و واردسازی Excel و CSV با ویزارد تطبیق ستون‌ها، نگاشت مقادیر واحد و پیش‌نمایش.">
   <meta name="theme-color" content="#0d9488">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -58,10 +58,28 @@
         <button type="button" class="nav-item" data-view="dashboard">
           <span class="nav-icon" data-icon="dashboard"></span><span>داشبورد</span>
         </button>
-        <button type="button" class="nav-item" data-view="franchises">
-          <span class="nav-icon" data-icon="building"></span><span data-nav-group>واحدها</span>
-          <span class="nav-badge" data-badge="franchises">۰</span>
-        </button>
+        <div class="nav-units" id="nav-units">
+          <div class="nav-units-head">
+            <button type="button" class="nav-item" data-view="franchises">
+              <span class="nav-icon" data-icon="building"></span><span data-nav-group>واحدها</span>
+              <span class="nav-badge" data-badge="franchises">۳</span>
+            </button>
+            <button type="button" class="nav-toggle" id="units-toggle" data-action="toggle-units-menu" aria-expanded="false" aria-controls="units-submenu" aria-label="نمایش یا بستن فهرست واحدها" title="نمایش واحدها">
+              <span data-icon="chevronDown"></span>
+            </button>
+          </div>
+          <div class="nav-sub" id="units-submenu" hidden>
+            <button type="button" class="nav-sub-item" data-unit-nav="wtpg" data-action="unit-filter" data-unit="wtpg" title="نمایش فعالیت‌ها و پیگیری اقدامات واحد آب (WTPG)">
+              <span class="nav-sub-dot" style="--uc:#0284c7"></span><span class="nav-sub-name">واحد آب (WTPG)</span><span class="nav-sub-badge" data-unit-badge="wtpg">۰</span>
+            </button>
+            <button type="button" class="nav-sub-item" data-unit-nav="swi" data-action="unit-filter" data-unit="swi" title="نمایش فعالیت‌ها و پیگیری اقدامات واحد آبگیر (SWI)">
+              <span class="nav-sub-dot" style="--uc:#4f46e5"></span><span class="nav-sub-name">واحد آبگیر (SWI)</span><span class="nav-sub-badge" data-unit-badge="swi">۰</span>
+            </button>
+            <button type="button" class="nav-sub-item" data-unit-nav="asu1" data-action="unit-filter" data-unit="asu1" title="نمایش فعالیت‌ها و پیگیری اقدامات واحد هوای شماره یک (ASU1)">
+              <span class="nav-sub-dot" style="--uc:#db2777"></span><span class="nav-sub-name">واحد هوای شماره یک (ASU1)</span><span class="nav-sub-badge" data-unit-badge="asu1">۰</span>
+            </button>
+          </div>
+        </div>
         <button type="button" class="nav-item" data-view="compare">
           <span class="nav-icon" data-icon="compare"></span><span data-nav-compare>مقایسه واحدها</span>
         </button>
