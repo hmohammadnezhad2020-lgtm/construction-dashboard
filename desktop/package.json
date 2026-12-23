@@ -1,0 +1,68 @@
+{
+  "name": "projectyar-desktop",
+  "productName": "پروژه‌یار",
+  "version": "3.5.0",
+  "description": "نسخه‌ی دسکتاپ ویندوز داشبورد مدیریت پروژه‌ی احداث پروژه‌یار (کاملاً آفلاین)",
+  "main": "main.js",
+  "private": true,
+  "author": "پروژه‌یار",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "build": "node scripts/build.cjs",
+    "dist": "node scripts/build.cjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "ir.projectyar.desktop",
+    "productName": "پروژه‌یار",
+    "copyright": "پروژه‌یار",
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json",
+      "assets/**/*",
+      {
+        "from": "../dashboard",
+        "to": "dashboard",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "executableName": "ProjectYar",
+      "artifactName": "ProjectYar-Setup-${version}-x64.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "پروژه‌یار",
+      "uninstallDisplayName": "پروژه‌یار",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true
+    }
+  }
+}
