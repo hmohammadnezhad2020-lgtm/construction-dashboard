@@ -692,6 +692,7 @@ input[type="number"].input { direction: ltr; text-align: right; }
   background: linear-gradient(90deg, var(--pc, var(--primary)), color-mix(in srgb, var(--pc, var(--primary)) 45%, transparent));
 }
 .project-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--pc, var(--primary)) 35%, var(--border)); }
+.priority-badge { white-space: nowrap; }
 .project-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; }
 .project-icon {
   width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center;
@@ -1629,8 +1630,11 @@ html[data-theme="dark"] .gantt-bar.bar-planned > i { color: #c7d2fe; }
 .wiz-sheet-go { color: var(--text-3); display: inline-flex; flex-shrink: 0; }
 
 /* مرحله‌ی سطر عنوان */
-.wiz-row-field { display: flex; flex-direction: column; gap: 6px; }
+.wiz-row-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .wiz-row-field label { font-size: 12px; font-weight: 700; color: var(--text-2); }
+.wiz-row-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 210px); gap: 10px 12px; align-items: start; }
+.wiz-header-count-wrap { width: 100%; }
+.wiz-header-count-wrap select.input { width: 100%; height: 38px; }
 .wiz-row-input { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .wiz-row-input .wiz-row-num { width: 104px; flex: 0 0 auto; text-align: center; font-weight: 800; }
 .wiz-row-preview {
@@ -1649,7 +1653,10 @@ html[data-theme="dark"] .gantt-bar.bar-planned > i { color: #c7d2fe; }
 }
 .wiz-row-btn:hover { border-color: var(--primary); }
 .wiz-row-btn.is-active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary-ink); }
-.wiz-row-no { font-weight: 800; font-size: 11.5px; white-space: nowrap; flex-shrink: 0; }
+.wiz-row-btn.is-cont { border-style: dashed; background: var(--surface-2); }
+.wiz-row-btn.is-cont.is-active { background: var(--primary-soft); }
+.wiz-row-sub { font-size: 9.5px; font-weight: 700; color: var(--primary-ink); white-space: nowrap; }
+.wiz-row-no { font-weight: 800; font-size: 11.5px; white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: baseline; gap: 4px; }
 .wiz-row-text {
   flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: 11.5px; color: var(--text-3);
@@ -1688,7 +1695,14 @@ html[data-theme="dark"] .gantt-bar.bar-planned > i { color: #c7d2fe; }
   padding: 9px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface);
 }
 .wiz-unit-row.is-warn { border-color: color-mix(in srgb, var(--amber) 55%, var(--border)); background: color-mix(in srgb, var(--amber-soft) 42%, var(--surface)); }
+.wiz-unit-row.is-decide { border-color: color-mix(in srgb, var(--amber) 70%, var(--border)); background: color-mix(in srgb, var(--amber-soft) 62%, var(--surface)); box-shadow: inset 3px 0 0 var(--amber); }
 .wiz-unit-row.is-shared { border-color: color-mix(in srgb, var(--indigo, #6366f1) 45%, var(--border)); }
+.wiz-decision-note {
+  display: flex; align-items: flex-start; gap: 7px; padding: 8px 11px; border-radius: 11px;
+  background: var(--amber-soft); color: var(--amber-ink); font-size: 11.5px; font-weight: 600; line-height: 1.85;
+}
+.wiz-decision-note .icon { flex-shrink: 0; margin-top: 3px; }
+.wiz-decision-note > span { min-width: 0; overflow-wrap: anywhere; }
 .wiz-unit-src { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .wiz-unit-src strong { font-size: 12.5px; font-weight: 800; overflow-wrap: anywhere; }
 .wiz-unit-src small { font-size: 11px; color: var(--text-3); line-height: 1.7; overflow-wrap: anywhere; }
@@ -1720,6 +1734,14 @@ html[data-theme="dark"] .gantt-bar.bar-planned > i { color: #c7d2fe; }
 .wiz-sum-stat.is-ok b { color: var(--green-ink); }
 .wiz-sum-stat.is-bad { background: var(--rose-soft); border-color: transparent; color: var(--rose-ink); }
 .wiz-sum-stat.is-bad b { color: var(--rose-ink); }
+.wiz-ignored-note {
+  display: flex; align-items: flex-start; gap: 7px; margin: 0; padding: 8px 11px; border-radius: 11px;
+  background: var(--blue-soft); color: var(--blue-ink); font-size: 11.5px; font-weight: 600; line-height: 1.85;
+}
+.wiz-ignored-note .icon { flex-shrink: 0; margin-top: 3px; }
+.wiz-ignored-note > span { min-width: 0; overflow-wrap: anywhere; }
+.wiz-combined-note { padding: 7px 10px; border-radius: 10px; background: var(--surface-2); border: 1px dashed var(--border); }
+.wiz-td-priority { white-space: nowrap; font-size: 11px; font-weight: 700; color: var(--text-2); }
 .wiz-table-wrap {
   width: 100%; max-width: 100%; overflow-x: auto; border: 1px solid var(--border);
   border-radius: 12px; background: var(--surface); -webkit-overflow-scrolling: touch;
@@ -1801,6 +1823,7 @@ html[data-theme="dark"] .gantt-bar.bar-planned > i { color: #c7d2fe; }
   .wiz-map-arrow { display: none; }
   .wiz-map-list { max-height: none; overflow-y: visible; }
   .wiz-row-list { max-height: 210px; }
+  .wiz-row-grid { grid-template-columns: minmax(0, 1fr); }
   .wiz-row-input .wiz-row-num { width: 88px; }
   .wiz-foot .btn { flex: 1 1 auto; justify-content: center; }
   .wiz-foot .btn.push { margin-inline-end: 0; }
@@ -1808,7 +1831,7 @@ html[data-theme="dark"] .gantt-bar.bar-planned > i { color: #c7d2fe; }
 }
 
 /* ==========================================================================
-   پیگیری اقدامات (نسخه 3.4.0)
+   پیگیری اقدامات (نسخه 3.5.0)
    ========================================================================== */
 .form-subhead {
   grid-column: 1 / -1; display: flex; flex-direction: column; gap: 2px;
@@ -1859,7 +1882,8 @@ html[data-theme="dark"] .gantt-bar.bar-planned > i { color: #c7d2fe; }
   -webkit-overflow-scrolling: touch;
 }
 .fu-table-wrap:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.table.fu-table { min-width: 1180px; font-size: 12.5px; }
+.table.fu-table { min-width: 1260px; font-size: 12.5px; }
+.fu-td-priority { white-space: nowrap; }
 .fu-table th { padding: 10px 11px; font-size: 11px; font-weight: 800; white-space: nowrap; }
 .fu-table td { padding: 11px 11px; vertical-align: top; font-size: 12.5px; line-height: 1.75; }
 .fu-table td:first-child { padding-inline-start: 14px; }

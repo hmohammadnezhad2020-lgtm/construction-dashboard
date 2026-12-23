@@ -11,7 +11,7 @@
      ======================================================================== */
   const STORAGE_KEY = 'py-data-v3';
   const THEME_KEY = 'py-theme';
-  const APP_VERSION = '3.4.0';
+  const APP_VERSION = '3.5.0';
   const DATA_VERSION = 3;
 
   const PROJECT_STATUSES = [
@@ -96,6 +96,9 @@
     [UNMAPPED_UNIT_ID]: { id: UNMAPPED_UNIT_ID, name: 'نگاشت‌نشده', code: 'UNMAPPED', color: '#94a3b8', special: 'unmapped', city: '', manager: '', phone: '', description: 'فعالیت‌هایی که واحد آن‌ها هنوز مشخص نشده و نیازمند اصلاح دستی هستند', openedAt: '', createdAt: '' },
   };
   const IMPORT_TARGET_IGNORE = 'ignore';
+  // اهداف ویژه‌ی نگاشت مقادیر واحد: مقدار چندکدی تا تصمیم کاربر نامشخص است؛ «شمارش در هر دو» فعالیت را در همه‌ی واحدهای کدشده می‌شمارد
+  const UNIT_DECISION_TARGET = '__decide__';
+  const MULTI_COUNT_UNIT_ID = '__both__';
 
   const DEFAULT_GROUP_LABEL = { singular: 'واحد', plural: 'واحدها' };
 
@@ -114,6 +117,15 @@
   ];
   const PRIORITY_MAP = Object.fromEntries(PRIORITIES.map((p) => [p.id, p]));
   const PRIORITY_RANK = { urgent: 0, high: 1, medium: 2, low: 3 };
+
+  // درجه‌ی اولویت فعالیت (۱ تا ۳): ۱ بالاترین اولویت
+  const PROJECT_PRIORITIES = [
+    { value: 1, label: 'اولویت ۱ — بالا', badge: 'rose' },
+    { value: 2, label: 'اولویت ۲ — متوسط', badge: 'amber' },
+    { value: 3, label: 'اولویت ۳ — پایین', badge: 'slate' },
+  ];
+  const PROJECT_PRIORITY_MAP = Object.fromEntries(PROJECT_PRIORITIES.map((p) => [p.value, p]));
+  const PROJECT_PRIORITY_ORDER = { 1: 0, 2: 1, 3: 2 };
 
   const PALETTE = ['#0d9488', '#4f46e5', '#db2777', '#d97706', '#0284c7', '#7c3aed', '#059669', '#e11d48'];
 
@@ -170,6 +182,7 @@
     hardHat: '<path d="M2 18a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v2z"/><path d="M10 10V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5"/><path d="M4 15v-3a6 6 0 0 1 6-6"/><path d="M14 6a6 6 0 0 1 6 6v3"/>',
     building: '<rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/>',
     tag: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
+    layers: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
     fileSpreadsheet: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/>',
     clipboardCheck: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
   };
@@ -382,7 +395,8 @@
       const act = action || {};
       const actionStatus = ACTION_STATUS_MAP[act.status] ? act.status : defaultActionStatusForProject(status);
       return {
-        id, title, franchiseId, discipline, contractor, manager,
+        id, title, franchiseId, franchiseIds: [franchiseId], discipline, contractor, manager,
+        priority: 2,
         plannedStart: d(ps), plannedEnd: d(pe),
         actualStart: as == null ? '' : d(as), actualEnd: ae == null ? '' : d(ae),
         plannedProgress: pp, actualProgress: ap, status,
@@ -422,6 +436,13 @@
       P('p20', 'عایق‌کاری سرد و پوشش‌دهی تجهیزات', 'asu1', 'qc', 'پوشش صنعتی البرز', 'سارا احمدی', 95, 125, null, null, 0, 0, 'notstarted', 'عایق‌کاری سرد خطوط و تجهیزات کلدباکس و بازرسی کیفیت پوشش‌ها.', { status: 'open', follow: 18, ref: 'سارا احمدی', action: 'برنامه‌ریزی بازرسی عایق‌کاری سرد پیش از تحویل', updated: -2 }),
       P('p21', 'راه‌اندازی و تست یکپارچه واحد هوای شماره یک', 'asu1', 'commissioning', 'تأسیسات نوین', 'حسین محمدنژاد', 100, 130, null, null, 0, 0, 'notstarted', 'تست یکپارچه تجهیزات، تنظیم پارامترها و آماده‌سازی تحویل واحد هوای شماره یک.', { status: 'open', follow: 20, ref: 'حسین محمدنژاد', action: 'برنامه‌ریزی جلسه‌ی هماهنگی راه‌اندازی', updated: -4 }),
     ];
+    // درجه‌ی اولویت نمونه‌ها (۱ بالا تا ۳ پایین)
+    const seedPriorities = {
+      p1: 3, p2: 1, p3: 2, p4: 1, p5: 1, p6: 2, p7: 3,
+      p8: 2, p9: 1, p10: 3, p11: 2, p12: 1, p13: 3, p14: 2,
+      p15: 1, p16: 2, p17: 1, p18: 2, p19: 1, p20: 3, p21: 2,
+    };
+    projects.forEach((p) => { p.priority = seedPriorities[p.id] || 2; });
 
     const cl = (rows) => rows.map(([text, done]) => ({ id: uid('c'), text, done: !!done }));
     const T = (id, projectId, title, status, priority, assignee, dueDate, rows) => {
@@ -576,10 +597,23 @@
         const actualStart = validDateStr(p.actualStart) ? p.actualStart : '';
         let actualEnd = validDateStr(p.actualEnd) ? p.actualEnd : '';
         if (actualStart && actualEnd && actualEnd < actualStart) actualEnd = '';
+        // عضویت چندواحدی («شمارش در هر دو»): franchiseId واحد اصلی و franchiseIds همه‌ی واحدهای کدشده است
+        const franchiseIds = [];
+        if (UNIT_IDS.indexOf(fid) !== -1) {
+          franchiseIds.push(fid);
+          (Array.isArray(p.franchiseIds) ? p.franchiseIds : []).forEach((x) => {
+            const id = str(x);
+            if (UNIT_IDS.indexOf(id) !== -1 && franchiseIds.indexOf(id) === -1) franchiseIds.push(id);
+          });
+        } else {
+          franchiseIds.push(fid);
+        }
         return {
           id: String(p.id),
           title: str(p.title, 'فعالیت بدون عنوان').slice(0, 160) || 'فعالیت بدون عنوان',
           franchiseId: fid,
+          franchiseIds,
+          priority: normalizeProjectPriority(p.priority),
           discipline: normalizeDisciplineId(p.discipline),
           contractor: str(p.contractor, '').slice(0, 120),
           manager: str(p.manager, '').slice(0, 100),
@@ -655,7 +689,7 @@
     view: null,
     projectFilters: { q: '', franchise: 'all', discipline: 'all', contractor: 'all', status: 'all' },
     taskFilters: { q: '', franchise: 'all', project: 'all', status: 'all' },
-    followUpFilters: { q: '', franchise: 'all', discipline: 'all', actionStatus: 'all', due: 'all' },
+    followUpFilters: { q: '', franchise: 'all', discipline: 'all', actionStatus: 'all', priority: 'all', due: 'all' },
     installPrompt: null,
     unitsOpen: false,
     lastSaved: new Date(),
@@ -664,7 +698,7 @@
 
   const freshProjectFilters = () => ({ q: '', franchise: 'all', discipline: 'all', contractor: 'all', status: 'all' });
   const freshTaskFilters = () => ({ q: '', franchise: 'all', project: 'all', status: 'all' });
-  const freshFollowUpFilters = () => ({ q: '', franchise: 'all', discipline: 'all', actionStatus: 'all', due: 'all' });
+  const freshFollowUpFilters = () => ({ q: '', franchise: 'all', discipline: 'all', actionStatus: 'all', priority: 'all', due: 'all' });
 
   /* ---------- نام گروه‌بندی (ثابت «واحد / واحدها») ---------- */
   function groupLabel() {
@@ -693,6 +727,50 @@
   }
 
   /* ---------- کمک‌تابع‌های داده ---------- */
+  // تبدیل مقدار درجه‌ی اولویت (۱ تا ۳) با ارقام فارسی/انگلیسی یا برچسب متنی
+  function parsePriorityValue(raw) {
+    if (raw == null) return null;
+    const s = enDigits(String(raw)).trim();
+    if (!s) return null;
+    if (/^[123]$/.test(s)) return Number(s);
+    const rest = s.replace(/^(?:درجه\s*اولویت|درجه|اولویت|priority(?:\s*level)?|priority|p)\s*[:#\-–—]?\s*/i, '').trim();
+    if (rest && rest !== s) {
+      const m0 = rest.match(/^([123])(?=\s|[-–—:،,()]|$)/);
+      if (m0) return Number(m0[1]);
+    }
+    const m = rest.match(/^([123])(?:\s*[-–—:()]*\s*(.*))?$/);
+    if (m) {
+      const tail = String(m[2] || '').trim();
+      if (!/\d/.test(tail)) return Number(m[1]);
+    }
+    const restKey = normalizeFaText(rest).replace(/[\s_\-–—:؛،.()（）]+/g, '');
+    if (/^(1|یک|اول)$/.test(restKey)) return 1;
+    if (/^(2|دو|دوم)$/.test(restKey)) return 2;
+    if (/^(3|سه|سوم)$/.test(restKey)) return 3;
+    const key = normalizeFaText(s).replace(/[\s_\-–—:؛،.()（）]+/g, '');
+    if (/^(1|یک|اول)$/.test(key)) return 1;
+    if (/^(2|دو|دوم)$/.test(key)) return 2;
+    if (/^(3|سه|سوم)$/.test(key)) return 3;
+    if (/بالا|فوری|زیاد|urgent|high/.test(key)) return 1;
+    if (/متوسط|medium|normal/.test(key)) return 2;
+    if (/پایین|کم|low/.test(key)) return 3;
+    return null;
+  }
+  function normalizeProjectPriority(raw, fallback = 2) {
+    const n = parsePriorityValue(raw);
+    return n === 1 || n === 2 || n === 3 ? n : fallback;
+  }
+  const projectPriorityOf = (p) => normalizeProjectPriority(p && p.priority);
+  const projectPriorityDef = (p) => PROJECT_PRIORITY_MAP[projectPriorityOf(p)] || PROJECT_PRIORITY_MAP[2];
+  const projectPriorityOrder = (p) => {
+    const n = projectPriorityOf(p);
+    return Object.prototype.hasOwnProperty.call(PROJECT_PRIORITY_ORDER, n) ? PROJECT_PRIORITY_ORDER[n] : 1;
+  };
+  function priorityBadgeHtml(p) {
+    const d = projectPriorityDef(p);
+    return `<span class="badge no-dot b-${d.badge} priority-badge">${esc(d.label)}</span>`;
+  }
+
   // سه واحد ثابت + واحدهای ویژه‌ی «مشترکات» و «نگاشت‌نشده»
   const unitById = (id) => {
     if (id === SHARED_UNIT_ID || id === UNMAPPED_UNIT_ID) return SPECIAL_UNITS[id];
@@ -704,7 +782,23 @@
     return SPECIAL_UNITS[id] || null;
   };
   const getRealFranchise = (id) => state.franchises.find((f) => f.id === id) || null;
-  const unitHasProjects = (id) => state.projects.some((p) => p.franchiseId === id);
+  // عضویت واحد: فعالیت‌های «شمارش در هر دو» در هر دو واحد کدشده شمرده و فیلتر می‌شوند
+  const projectUnitIds = (p) => {
+    if (!p) return [];
+    const out = [];
+    const add = (id) => { if (id && out.indexOf(id) === -1) out.push(id); };
+    if (UNIT_IDS.indexOf(p.franchiseId) !== -1) {
+      add(p.franchiseId);
+      (Array.isArray(p.franchiseIds) ? p.franchiseIds : []).forEach((id) => { if (UNIT_IDS.indexOf(id) !== -1) add(id); });
+    } else if (p.franchiseId) add(p.franchiseId);
+    return out;
+  };
+  const projectInUnit = (p, id) => {
+    if (!p || !id) return false;
+    if (id === SHARED_UNIT_ID || id === UNMAPPED_UNIT_ID) return p.franchiseId === id;
+    return projectUnitIds(p).indexOf(id) !== -1;
+  };
+  const unitHasProjects = (id) => state.projects.some((p) => projectInUnit(p, id));
   const allUnits = () => state.franchises.concat([SHARED_UNIT_ID, UNMAPPED_UNIT_ID].filter((id) => unitHasProjects(id)).map((id) => SPECIAL_UNITS[id]));
   const filterUnits = () => state.franchises.concat([SHARED_UNIT_ID, UNMAPPED_UNIT_ID].filter((id) => unitHasProjects(id)).map((id) => SPECIAL_UNITS[id]));
   const getProject = (id) => state.projects.find((p) => p.id === id) || null;
@@ -722,7 +816,7 @@
     return { key: 'later', days };
   }
   const getTask = (id) => state.tasks.find((t) => t.id === id) || null;
-  const franchiseProjects = (fid) => state.projects.filter((p) => p.franchiseId === fid);
+  const franchiseProjects = (fid) => state.projects.filter((p) => projectInUnit(p, fid));
   const projectTasks = (pid) => state.tasks.filter((t) => t.projectId === pid);
   const projectName = (p) => (p ? p.title : 'بدون فعالیت');
   function disciplineList() {
@@ -897,7 +991,7 @@
     // شمارنده‌ی فعالیت‌های هر واحد در زیرمنوی «واحدها»
     $$('[data-unit-badge]').forEach((el) => {
       const id = el.dataset.unitBadge;
-      el.textContent = faNum(state.projects.filter((p) => p.franchiseId === id).length);
+      el.textContent = faNum(state.projects.filter((p) => projectInUnit(p, id)).length);
     });
     // وضعیت فعال زیرمنوی واحدها و باز/بسته بودن آن
     const sub = $('#units-submenu');
@@ -1507,13 +1601,13 @@
     const q = normalizeFaText(f.q);
     return state.projects
       .filter((p) => {
-        if (f.franchise !== 'all' && p.franchiseId !== f.franchise) return false;
+        if (f.franchise !== 'all' && !projectInUnit(p, f.franchise)) return false;
         if (f.discipline !== 'all' && p.discipline !== f.discipline) return false;
         if (f.contractor !== 'all' && p.contractor !== f.contractor) return false;
         if (f.status !== 'all' && p.status !== f.status) return false;
         if (q) {
           const fr = getFranchise(p.franchiseId);
-          const hay = normalizeFaText([p.title, p.description, p.contractor, p.manager, disciplineLabel(p.discipline), fr ? fr.name : '', fr ? fr.city : ''].join(' '));
+          const hay = normalizeFaText([p.title, p.description, p.contractor, p.manager, projectPriorityDef(p).label, disciplineLabel(p.discipline), fr ? fr.name : '', fr ? fr.city : ''].join(' '));
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -1566,6 +1660,7 @@
       <div class="project-top">
         <span class="project-icon" title="${esc(d.label)}">${icon('hardHat', 21)}</span>
         <div class="act-badges">
+          ${priorityBadgeHtml(p)}
           ${delayed ? `<span class="badge b-rose">${icon('alert', 12)} دارای تأخیر</span>` : ''}
           <span class="badge b-${st.badge}">${st.label}</span>
         </div>
@@ -1775,7 +1870,7 @@
         const p = getProject(t.projectId);
         if (!p) return false;
         if (f.project !== 'all' && t.projectId !== f.project) return false;
-        if (f.franchise !== 'all' && p.franchiseId !== f.franchise) return false;
+        if (f.franchise !== 'all' && !projectInUnit(p, f.franchise)) return false;
         if (f.status !== 'all' && t.status !== f.status) return false;
         if (q) {
           const fr = getFranchise(p.franchiseId);
@@ -1844,7 +1939,7 @@
     const gp = gPlural();
     const hasFilter = !!(f.q.trim() || f.franchise !== 'all' || f.project !== 'all' || f.status !== 'all');
     const franchiseOpts = [{ value: 'all', label: `همه ${gp}` }, ...filterUnits().map((x) => ({ value: x.id, label: x.name }))];
-    const projectOpts = [{ value: 'all', label: 'همه فعالیت‌ها' }, ...state.projects.filter((p) => f.franchise === 'all' || p.franchiseId === f.franchise).map((p) => ({ value: p.id, label: p.title }))];
+    const projectOpts = [{ value: 'all', label: 'همه فعالیت‌ها' }, ...state.projects.filter((p) => f.franchise === 'all' || projectInUnit(p, f.franchise)).map((p) => ({ value: p.id, label: p.title }))];
     const statusOpts = [{ value: 'all', label: 'همه وضعیت‌ها' }, ...TASK_STATUSES.map((s) => ({ value: s.id, label: s.label }))];
     const options = (items, selected) => items.map((o) => `<option value="${esc(o.value)}" ${o.value === selected ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
     const totalItems = state.tasks.reduce((acc, t) => acc + t.checklist.length, 0);
@@ -1874,7 +1969,7 @@
      ======================================================================== */
   function hasFollowUpFilter() {
     const f = ui.followUpFilters;
-    return !!(f.q.trim() || f.franchise !== 'all' || f.discipline !== 'all' || f.actionStatus !== 'all' || f.due !== 'all');
+    return !!(f.q.trim() || f.franchise !== 'all' || f.discipline !== 'all' || f.actionStatus !== 'all' || f.priority !== 'all' || f.due !== 'all');
   }
 
   function followUpCounts() {
@@ -1893,9 +1988,10 @@
     return state.projects
       .filter((p) => {
         const st = actionStatusOf(p);
-        if (f.franchise !== 'all' && p.franchiseId !== f.franchise) return false;
+        if (f.franchise !== 'all' && !projectInUnit(p, f.franchise)) return false;
         if (f.discipline !== 'all' && p.discipline !== f.discipline) return false;
         if (f.actionStatus !== 'all' && st.id !== f.actionStatus) return false;
+        if (f.priority !== 'all' && String(projectPriorityOf(p)) !== String(f.priority)) return false;
         if (f.due !== 'all') {
           const due = followUpDueState(p).key;
           if (f.due === 'overdue' && due !== 'overdue') return false;
@@ -1906,6 +2002,7 @@
           const fr = getFranchise(p.franchiseId);
           const hay = normalizeFaText([
             p.title, p.description, p.contractor, p.manager, p.followUpRef, p.lastAction,
+            projectPriorityDef(p).label,
             disciplineLabel(p.discipline), fr ? fr.name : '', fr ? fr.city : '', st.label,
           ].join(' '));
           if (!hay.includes(q)) return false;
@@ -1913,6 +2010,9 @@
         return true;
       })
       .sort((a, b) => {
+        // مرتب‌سازی بر اساس درجه‌ی اولویت (۱ بالاترین) و سپس وضعیت اقدام، تاریخ پیگیری و بروزرسانی
+        const po = projectPriorityOrder(a) - projectPriorityOrder(b);
+        if (po) return po;
         const sa = actionStatusOf(a).id;
         const sb = actionStatusOf(b).id;
         const so = ACTION_STATUS_ORDER[sa] - ACTION_STATUS_ORDER[sb];
@@ -1958,6 +2058,7 @@
     const groupOpts = [{ value: 'all', label: `همه ${gp}` }, ...filterUnits().map((x) => ({ value: x.id, label: x.name }))];
     const discOpts = [{ value: 'all', label: 'همه رشته‌های کاری' }, ...disciplineList().map((d) => ({ value: d.id, label: d.label }))];
     const statusOpts = [{ value: 'all', label: 'همه وضعیت‌های اقدام' }, ...ACTION_STATUSES.map((s) => ({ value: s.id, label: s.label }))];
+    const priorityOpts = [{ value: 'all', label: 'همه اولویت‌ها' }, ...PROJECT_PRIORITIES.map((o) => ({ value: String(o.value), label: o.label }))];
     const dueOpts = [
       { value: 'all', label: 'همه وضعیت‌های زمانی' },
       { value: 'overdue', label: 'پیگیری سررسید گذشته' },
@@ -1986,6 +2087,7 @@
         <div class="select-wrap"><span data-icon="building"></span><select class="input" data-fufilter="franchise" aria-label="فیلتر بر اساس ${esc(gs)}">${options(groupOpts, f.franchise)}</select></div>
         <div class="select-wrap"><span data-icon="activity"></span><select class="input" data-fufilter="discipline" aria-label="فیلتر بر اساس رشته‌ی کاری">${options(discOpts, f.discipline)}</select></div>
         <div class="select-wrap"><span data-icon="circle"></span><select class="input" data-fufilter="actionStatus" aria-label="فیلتر بر اساس وضعیت اقدام">${options(statusOpts, f.actionStatus)}</select></div>
+        <div class="select-wrap"><span data-icon="tag"></span><select class="input" data-fufilter="priority" aria-label="فیلتر بر اساس درجه اولویت">${options(priorityOpts, f.priority)}</select></div>
         <div class="select-wrap"><span data-icon="clock"></span><select class="input" data-fufilter="due" aria-label="فیلتر بر اساس وضعیت زمانی پیگیری">${options(dueOpts, f.due)}</select></div>
         ${hasFilter ? `<button type="button" class="btn btn-ghost btn-sm" data-action="clear-followup-filters">${icon('x', 14)} پاک کردن فیلترها</button>` : ''}
       </div>
@@ -2007,6 +2109,7 @@
           <button type="button" class="fu-title-btn" data-action="edit-action" data-id="${p.id}" title="ثبت پیگیری برای «${esc(p.title)}»">${esc(p.title)}</button>
           ${p.description ? `<p class="fu-desc" title="${esc(p.description)}">${esc(p.description)}</p>` : ''}
         </td>
+        <td class="fu-td-priority">${priorityBadgeHtml(p)}</td>
         <td><div class="fu-tags">${disciplineChip(p.discipline)}${branchChip(fr)}</div></td>
         <td class="fu-td-person">
           ${p.manager ? `<span class="assignee-cell">${avatar(p.manager, 'sm')}<span>${esc(p.manager)}</span></span>` : '<span class="muted">—</span>'}
@@ -2032,6 +2135,7 @@
         <table class="table fu-table">
           <thead><tr>
             <th>شرح</th>
+            <th>اولویت</th>
             <th>رشته‌ی کاری / واحد</th>
             <th>مسئول</th>
             <th>مرجع پیگیری</th>
@@ -2076,7 +2180,7 @@
     const csvCols = [
       'عنوان فعالیت *', gs, 'رشته کاری', 'پیمانکار', 'مسئول',
       'تاریخ شروع برنامه‌ای', 'تاریخ پایان برنامه‌ای', 'تاریخ شروع واقعی', 'تاریخ پایان واقعی',
-      'پیشرفت برنامه‌ای', 'پیشرفت واقعی', 'وضعیت', 'وضعیت اقدام',
+      'پیشرفت برنامه‌ای', 'پیشرفت واقعی', 'وضعیت', 'درجه اولویت', 'وضعیت اقدام',
       'تاریخ پیگیری', 'مرجع پیگیری‌کننده', 'آخرین اقدام انجام‌شده', 'تاریخ بروزرسانی', 'توضیحات',
     ].map((c) => `<span class="chip">${esc(c)}</span>`).join('');
 
@@ -2090,7 +2194,7 @@
         <ul class="about-list">
           ${UNIT_DEFS.map((u) => `<li><span>${esc(u.name)}</span><b dir="ltr">${esc(u.code)}</b></li>`).join('')}
         </ul>
-        <p class="muted" style="font-size:11.5px;line-height:1.9">در واردسازی، مقادیر ستون واحد در مرحله‌ی «نگاشت مقادیر واحد» به سه واحد، «مشترکات» یا «نادیده بگیر» نگاشت می‌شوند و مقادیر ناشناخته به «نگاشت‌نشده» می‌روند تا دستی اصلاح شوند؛ هیچ واحد جدیدی خودکار ساخته نمی‌شود.</p>
+        <p class="muted" style="font-size:11.5px;line-height:1.9">در واردسازی، مقادیر ستون واحد در مرحله‌ی «نگاشت مقادیر واحد» به سه واحد، «مشترکات»، «شمارش در هر دو» یا «نادیده بگیر» نگاشت می‌شوند؛ مقدارهای چندکدی مثل <code dir="ltr">wtpg-swi-</code> تا انتخاب شما «نیازمند تصمیم» می‌مانند و مقادیر ناشناخته به «نگاشت‌نشده» می‌روند تا دستی اصلاح شوند؛ هیچ واحد جدیدی خودکار ساخته نمی‌شود.</p>
       </section>
 
       <section class="card card-pad settings-card">
@@ -2146,10 +2250,10 @@
         </div>
         <div class="csv-hint">
           <strong>${icon('fileSpreadsheet', 16)} راهنمای واردسازی Excel و CSV</strong>
-          <p>فایل <b>Excel</b> (پسوند xlsx، xls، xlsm یا xlsb) یا فایل <b>CSV</b> ذخیره‌شده از Excel را انتخاب کنید. <b>ویزارد واردسازی</b> باز می‌شود: اگر فایل چند برگه دارد برگه‌ی جدول فعالیت‌ها را انتخاب می‌کنید، سطر عنوان ستون‌ها را تعیین می‌کنید، ستون‌های فایل را به فیلدهای داشبورد نگاشت می‌کنید (فقط «عنوان فعالیت» اجباری است) و سپس در مرحله‌ی <b>«نگاشت مقادیر واحد»</b> مقادیر یکتای ستون واحد را به یکی از سه واحد ثابت، «مشترکات» یا «نادیده بگیر» نسبت می‌دهید. مقادیر واحد بدون حساسیت به بزرگی/کوچکی حروف، فاصله و پرانتز یکسان‌سازی می‌شوند؛ مقادیری که دارای کد <code dir="ltr">wtpg</code>، <code dir="ltr">swi</code> یا <code dir="ltr">asu</code> باشند خودکار به واحد مربوط و مقادیر دارای چند کد (مثل <code dir="ltr">wtpg-swi-</code>) خودکار به «مشترکات» نگاشت می‌شوند. نگاشت مقادیر واحد در حافظه‌ی مرورگر ذخیره و در واردسازی‌های بعدی اعمال می‌شود. پیش از ورود، پیش‌نمایش ۵ ردیف اول و فهرست خطاها را می‌بینید و بین «افزودن به داده‌های فعلی» و «جایگزینی همه‌ی فعالیت‌ها» انتخاب می‌کنید.</p>
-          <p>ستون‌های ناشناخته را در مرحله‌ی تطبیق روی «نادیده بگیر» بگذارید؛ نگاشت ستون‌ها برای فایل‌های بعدی با همان عنوان‌ها خودکار ذخیره و اعمال می‌شود. تاریخ‌ها می‌توانند شمسی (1405/01/01)، میلادی (2026-03-21) یا تاریخ واقعی اکسل باشند، درصدها بین ۰ تا ۱۰۰ پذیرفته می‌شوند و وضعیت‌ها یکی از «شروع‌نشده»، «در حال انجام»، «تکمیل» یا «متوقف» ثبت شوند.</p>
+          <p>فایل <b>Excel</b> (پسوند xlsx، xls، xlsm یا xlsb) یا فایل <b>CSV</b> ذخیره‌شده از Excel را انتخاب کنید. <b>ویزارد واردسازی</b> باز می‌شود: اگر فایل چند برگه دارد برگه‌ی جدول فعالیت‌ها را انتخاب می‌کنید، سطر عنوان ستون‌ها و تعداد سطرهای عنوان (۱ تا ۳ سطر پشت‌سرهم؛ سطر ادامه‌ی عنوان خودکار تشخیص داده می‌شود) را تعیین می‌کنید، ستون‌های فایل را با ستون «درجه اولویت» و «توضیحات» به فیلدهای داشبورد نگاشت می‌کنید (فقط «عنوان فعالیت» اجباری است) و سپس در مرحله‌ی <b>«نگاشت مقادیر واحد»</b> مقادیر یکتای ستون واحد را به یکی از سه واحد ثابت، «مشترکات»، «شمارش در هر دو» یا «نادیده بگیر» نسبت می‌دهید. مقادیر واحد بدون حساسیت به بزرگی/کوچکی حروف، فاصله و پرانتز یکسان‌سازی می‌شوند؛ مقادیری که دارای کد <code dir="ltr">wtpg</code>، <code dir="ltr">swi</code> یا <code dir="ltr">asu</code> باشند خودکار به واحد مربوط و مقادیر دارای چند کد (مثل <code dir="ltr">wtpg-swi-</code>) به‌صورت پیش‌فرض «نیازمند تصمیم» می‌شوند تا یکی از واحدها، «مشترکات» یا «شمارش در هر دو» را انتخاب کنید. «توضیحات» جدا از «آخرین اقدام انجام‌شده» ذخیره می‌شود. نگاشت مقادیر واحد، نگاشت ستون‌ها و تعداد سطر عنوان در حافظه‌ی مرورگر ذخیره و در واردسازی‌های بعدی همان فایل خودکار اعمال می‌شود. پیش از ورود، پیش‌نمایش ۵ ردیف اول (شامل اولویت و واحدها) و فهرست خطاها را می‌بینید؛ ردیف‌های کاملاً خالی یا بدون عنوان که فقط ۱ یا ۲ سلول پر دارند خطا نیستند و با یک خط خلاصه «نادیده گرفته شد» گزارش می‌شوند. در پایان بین «افزودن به داده‌های فعلی» و «جایگزینی همه‌ی فعالیت‌ها» انتخاب می‌کنید.</p>
+          <p>ستون‌های ناشناخته را در مرحله‌ی تطبیق روی «نادیده بگیر» بگذارید؛ نگاشت ستون‌ها برای فایل‌های بعدی با همان عنوان‌ها خودکار ذخیره و اعمال می‌شود. تاریخ‌ها می‌توانند شمسی (1405/01/01)، میلادی (2026-03-21) یا تاریخ واقعی اکسل باشند، درصدها بین ۰ تا ۱۰۰ پذیرفته می‌شوند، درجه اولویت ۱ (بالا) تا ۳ (پایین) یا معادل‌های آن پذیرفته می‌شود و وضعیت‌ها یکی از «شروع‌نشده»، «در حال انجام»، «تکمیل» یا «متوقف» ثبت شوند.</p>
           <div class="csv-cols">${csvCols}</div>
-          <p class="muted">ردیف‌های دارای خطا (عنوان خالی، تاریخ نامعتبر، درصد خارج از بازه یا نامعتبر) در پیش‌نمایش گزارش و وارد نمی‌شوند. رشته‌های کاری و پیمانکاران جدید موجود در فایل شناسایی می‌شوند، اما <b>واحد جدید هرگز خودکار ساخته نمی‌شود</b>؛ مقادیر نگاشت‌نشده یا «نادیده بگیر» در «نگاشت‌نشده» قرار می‌گیرند تا دستی اصلاح شوند. پیش از «جایگزینی همه‌ی فعالیت‌ها»، پشتیبان JSON داده‌های فعلی به‌صورت خودکار در حافظه‌ی مرورگر ذخیره می‌شود.</p>
+          <p class="muted">ردیف‌های دارای خطا (عنوان خالی با بیش از دو سلول پر، تاریخ نامعتبر، درصد خارج از بازه یا نامعتبر) در پیش‌نمایش گزارش و وارد نمی‌شوند؛ ردیف‌های کاملاً خالی یا ردیف‌های بدون عنوان با یک یا دو سلول پر نادیده گرفته می‌شوند. رشته‌های کاری و پیمانکاران جدید موجود در فایل شناسایی می‌شوند، اما <b>واحد جدید هرگز خودکار ساخته نمی‌شود</b>؛ مقادیر نگاشت‌نشده یا «نادیده بگیر» در «نگاشت‌نشده» قرار می‌گیرند تا دستی اصلاح شوند و انتخاب «شمارش در هر دو» فعالیت را در همه‌ی واحدهای کدشده می‌شمارد. پیش از «جایگزینی همه‌ی فعالیت‌ها»، پشتیبان JSON داده‌های فعلی به‌صورت خودکار در حافظه‌ی مرورگر ذخیره می‌شود.</p>
         </div>
         ${autoBackup ? `<div class="auto-backup-note">
           ${icon('database', 16)}
@@ -2353,12 +2457,17 @@
     const p = editing || {
       title: '',
       franchiseId: preferredId,
+      franchiseIds: [preferredId],
+      priority: 2,
       discipline: 'execution', contractor: '', manager: '',
       plannedStart: todayISO(), plannedEnd: addDays(30),
       actualStart: '', actualEnd: '',
       plannedProgress: 0, actualProgress: 0, status: 'notstarted', description: '',
       actionStatus: 'open', followUpDate: '', followUpRef: '', lastAction: '', updatedAt: '',
     };
+    const multiUnitNote = editing && projectUnitIds(editing).length > 1
+      ? `<span class="hint">این فعالیت در چند واحد شمارش می‌شود: ${projectUnitIds(editing).map((id) => esc((unitById(id) || {}).name || id)).join('، ')}. با تغییر واحد اصلی، عضویت چندواحدی بازنشانی می‌شود.</span>`
+      : '';
     openModal(`${modalHead(editing ? 'ویرایش فعالیت' : 'تعریف فعالیت جدید', editing ? 'مشخصات، تاریخ‌ها و درصد پیشرفت برنامه‌ای و واقعی فعالیت را به‌روزرسانی کنید.' : `${gs}، رشته‌ی کاری، پیمانکار، تاریخ‌ها و درصد پیشرفت فعالیت احداث را مشخص کنید.`)}
       <form id="project-form" novalidate>
         <div class="modal-body">
@@ -2374,6 +2483,7 @@
                 ${unitOpts.map((f) => `<option value="${esc(f.id)}" ${f.id === p.franchiseId ? 'selected' : ''}>${esc(f.name)}${f.city ? ` — ${esc(f.city)}` : ''}</option>`).join('')}
               </select>
               <span class="hint">سه واحد ثابت سامانه؛ فعالیت‌های بدون واحد ابتدا در «نگاشت‌نشده» هستند و از همین‌جا اصلاح می‌شوند.</span>
+              ${multiUnitNote}
             </div>
             <div class="field">
               <label for="pf-discipline">رشته‌ی کاری <span class="req">*</span></label>
@@ -2428,12 +2538,19 @@
               </div>
               <span class="hint">پیشرفت واقعی انجام‌شده؛ انحراف به‌صورت خودکار محاسبه می‌شود.</span>
             </div>
-            <div class="field full">
+            <div class="field">
               <label for="pf-status">وضعیت فعالیت</label>
               <select class="input" id="pf-status" name="status">
                 ${PROJECT_STATUSES.map((s) => `<option value="${s.id}" ${s.id === p.status ? 'selected' : ''}>${s.label}</option>`).join('')}
               </select>
               <span class="hint">اگر وضعیت را «تکمیل» انتخاب کنید، پیشرفت واقعی به‌صورت خودکار ۱۰۰٪ می‌شود.</span>
+            </div>
+            <div class="field">
+              <label for="pf-priority">درجه اولویت</label>
+              <select class="input" id="pf-priority" name="priority">
+                ${PROJECT_PRIORITIES.map((o) => `<option value="${o.value}" ${o.value === projectPriorityOf(p) ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
+              </select>
+              <span class="hint">۱ بالاترین اولویت است؛ در جدول «پیگیری اقدامات» قابل فیلتر و مرتب‌سازی است.</span>
             </div>
             <div class="field full form-subhead">
               <strong>پیگیری اقدام</strong>
@@ -2561,9 +2678,18 @@
     let actualProgress = clamp(Math.round(Number(enDigits(String(fd.get('actualProgress') || '0'))) || 0), 0, 100);
     if (status === 'done') actualProgress = 100;
 
+    const editId = form.dataset.id || '';
+    const existingProject = editId ? getProject(editId) : null;
+    let franchiseIds = [franchiseId];
+    // ویرایش سایر فیلدها عضویت چندواحدی («شمارش در هر دو») را حفظ می‌کند؛ تغییر واحد اصلی آن را بازنشانی می‌کند
+    if (existingProject && existingProject.franchiseId === franchiseId && projectUnitIds(existingProject).length > 1) {
+      franchiseIds = projectUnitIds(existingProject).slice();
+    }
     const data = {
       title: title.slice(0, 160),
       franchiseId,
+      franchiseIds,
+      priority: normalizeProjectPriority(fd.get('priority')),
       discipline: disciplineList().some((d) => d.id === String(fd.get('discipline'))) ? String(fd.get('discipline')) : 'execution',
       contractor: String(fd.get('contractor') || '').trim().slice(0, 120),
       manager: String(fd.get('manager') || '').trim().slice(0, 100),
@@ -2581,7 +2707,6 @@
       updatedAt: validDateStr(actionUpdatedAt) ? actionUpdatedAt : '',
       description: String(fd.get('description') || '').trim().slice(0, 1500),
     };
-    const editId = form.dataset.id || '';
     if (editId) {
       const target = getProject(editId);
       if (!target) { closeModal(); return; }
@@ -2806,7 +2931,7 @@
       const t = { id: uid('t'), ...data, createdAt: new Date().toISOString() };
       state.tasks.push(t);
       const f = ui.taskFilters;
-      const visible = (f.project === 'all' || f.project === projectId) && (f.franchise === 'all' || (getProject(projectId).franchiseId === f.franchise)) && (f.status === 'all' || f.status === t.status) && !f.q.trim();
+      const visible = (f.project === 'all' || f.project === projectId) && (f.franchise === 'all' || projectInUnit(getProject(projectId), f.franchise)) && (f.status === 'all' || f.status === t.status) && !f.q.trim();
       if (!visible) ui.taskFilters = freshTaskFilters();
       toast(`وظیفه «${t.title}» ایجاد شد.`, 'success');
     }
@@ -3035,6 +3160,7 @@
     { id: 'plannedProgress', label: 'درصد برنامه‌ای' },
     { id: 'actualProgress', label: 'درصد واقعی' },
     { id: 'status', label: 'وضعیت' },
+    { id: 'priority', label: 'درجه اولویت' },
     { id: 'actionStatus', label: 'وضعیت اقدام' },
     { id: 'followUpDate', label: 'تاریخ پیگیری' },
     { id: 'followUpRef', label: 'مرجع پیگیری‌کننده' },
@@ -3061,6 +3187,7 @@
     plannedProgress: ['پیشرفت برنامه ای', 'درصد پیشرفت برنامه ای', 'درصد برنامه ای', 'پیشرفت برنامه', 'درصد پیشرفت برنامه', 'پیشرفت برنامه ریزی شده', 'planned progress', 'planned percent', 'planned progress percent', 'planned', 'plan progress'],
     actualProgress: ['پیشرفت واقعی', 'درصد پیشرفت واقعی', 'درصد پیشرفت', 'درصد واقعی', 'درصد انجام', 'میزان پیشرفت', 'پیشرفت فعلی', 'پیشرفت', 'actual progress', 'actual percent', 'actual progress percent', 'progress', 'percent complete', 'percent', 'actual', 'complete'],
     status: ['وضعیت', 'وضعیت فعالیت', 'وضعیت اجرا', 'status', 'state'],
+    priority: ['درجه اولویت', 'اولویت', 'درجه اهمیت', 'اولویت فعالیت', 'درجه', 'priority', 'priority level', 'priority degree', 'importance'],
     actionStatus: ['وضعیت اقدام', 'وضعیت اقدامات', 'وضعیت پیگیری', 'وضعیت پیگیری اقدام', 'وضعیت اقدام باقیمانده', 'action status', 'action state', 'follow up status', 'followup status', 'follow-up status'],
     followUpDate: ['تاریخ پیگیری', 'تاریخ پیگیری بعدی', 'تاریخ پیگیری مجدد', 'تاریخ پیگیری اقدام', 'موعد پیگیری', 'تاریخ موعد پیگیری', 'تاریخ سررسید پیگیری', 'follow up date', 'followup date', 'follow-up date', 'next follow up', 'next followup', 'follow up', 'followup'],
     followUpRef: ['مرجع پیگیری کننده', 'مرجع پیگیری‌کننده', 'مرجع پیگیری', 'مرجع پیگیری اقدام', 'پیگیری کننده', 'پیگیری‌کننده', 'مسئول پیگیری', 'فرد پیگیری کننده', 'مرجع', 'پیگیر', 'follow up ref', 'followup ref', 'follow up reference', 'follow up by', 'followup by', 'follow up owner', 'reference', 'ref'],
@@ -3124,12 +3251,37 @@
   function autoMapHeader(raw) {
     const strict = autoMapHeaderStrict(raw);
     if (strict) return strict;
+    // عنوان ترکیبی چندسطری با « - »: ابتدا برگ (نام ستون) و سپس عنوان کامل؛ همه‌ی سطرهای عنوان در تشخیص شرکت دارند
+    const parts = String(raw == null ? '' : raw).split(/\s+[-–—|]\s+/).map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 1) {
+      const leaf = parts[parts.length - 1];
+      const leafStrict = autoMapHeaderStrict(leaf);
+      if (leafStrict) return leafStrict;
+      const leafField = autoMapHeaderHeuristic(leaf);
+      const fullField = autoMapHeaderHeuristic(raw);
+      // «وضعیت» زیر گروه «پیگیری» باید وضعیت اقدام باشد نه وضعیت فعالیت
+      if (leafField === 'status' && fullField === 'actionStatus') return fullField;
+      if (leafField) return leafField;
+      if (fullField) return fullField;
+      // اگر برگ ناشناخته بود، سطرهای والد را از نزدیک‌ترین به دورترین بررسی کن
+      for (let i = parts.length - 2; i >= 0; i--) {
+        const sf = autoMapHeaderStrict(parts[i]);
+        if (sf) return sf;
+        const hf = autoMapHeaderHeuristic(parts[i]);
+        if (hf) return hf;
+      }
+      return null;
+    }
+    return autoMapHeaderHeuristic(raw);
+  }
+  function autoMapHeaderHeuristic(raw) {
     const key = csvKey(raw);
     if (!key) return null;
     const groupKeys = [csvKey(gSingular()), csvKey(gPlural())].concat(CSV_GROUP_KEYS);
     if (groupKeys.indexOf(key) !== -1) return 'group';
     const has = (re) => re.test(key);
     if (has(/کد|شماره|ردیف|code|^id$|^no$/)) return null;
+    if (has(/اولویت|priority/)) return 'priority';
     if (has(/بروز|بهروز|آپدیت|اپدیت|update/)) return 'updatedAt';
     if (has(/پیگیری|پیگیر|اقدام|followup|action/)) {
       if (has(/مرجع|پیگیریکننده|مسئولپیگیری|پیگیر$|ref|by|owner/)) return 'followUpRef';
@@ -3294,19 +3446,26 @@
       .replace(/[()[\]{}<>«»"'_\-–—./\\,+*:;|?؟!،؛]+/g, ' ')
       .replace(/\s+/g, '');
   }
-  // نگاشت خودکار: تک‌کد ← همان واحد؛ چند کد ← «مشترکات»؛ ناشناخته ← «نادیده بگیر» (در نتیجه «نگاشت‌نشده»)
-  function autoMapUnitValue(raw) {
+  // کدهای واحد موجود در یک مقدار (برای تشخیص مقادیر چندکدی مثل wtpg-swi-)
+  function unitCodeHits(raw) {
     const key = unitValueKey(raw);
-    if (!key) return IMPORT_TARGET_IGNORE;
     const hits = [];
+    if (!key) return hits;
     if (key.indexOf('wtpg') !== -1) hits.push('wtpg');
     if (key.indexOf('swi') !== -1) hits.push('swi');
     if (key.indexOf('asu') !== -1) hits.push('asu1');
-    if (hits.length > 1) return SHARED_UNIT_ID;
+    return hits;
+  }
+  // نگاشت خودکار: تک‌کد ← همان واحد؛ چند کد ← «نیازمند تصمیم»؛ ناشناخته ← «نادیده بگیر» (در نتیجه «نگاشت‌نشده»)
+  function autoMapUnitValue(raw) {
+    const key = unitValueKey(raw);
+    if (!key) return IMPORT_TARGET_IGNORE;
+    const hits = unitCodeHits(raw);
+    if (hits.length > 1) return UNIT_DECISION_TARGET;
     if (hits.length === 1) return hits[0];
     return IMPORT_TARGET_IGNORE;
   }
-  const UNIT_MAPPING_TARGETS = UNIT_IDS.concat([SHARED_UNIT_ID, IMPORT_TARGET_IGNORE]);
+  const UNIT_MAPPING_TARGETS = UNIT_IDS.concat([SHARED_UNIT_ID, MULTI_COUNT_UNIT_ID, UNIT_DECISION_TARGET, IMPORT_TARGET_IGNORE]);
   function validUnitTarget(v) {
     return typeof v === 'string' && UNIT_MAPPING_TARGETS.indexOf(v) !== -1 ? v : null;
   }
@@ -3334,16 +3493,20 @@
       return false;
     }
   }
+  // مقدار «درجه اولویت» یک مقدار نهایی نیست و در حافظه‌ی مرورگر ذخیره نمی‌شود
   function saveUnitMappingEntry(key, target) {
     const store = readUnitMappingStore();
     const k = unitValueKey(key);
     const t = validUnitTarget(target);
-    if (k && t) store[k] = t; else if (k) delete store[k];
+    if (k && t && t !== UNIT_DECISION_TARGET) store[k] = t;
+    else if (k) delete store[k];
     writeUnitMappingStore(store);
     return store;
   }
   function unitTargetLabel(target) {
     if (target === SHARED_UNIT_ID) return SPECIAL_UNITS[SHARED_UNIT_ID].name;
+    if (target === MULTI_COUNT_UNIT_ID) return 'شمارش در هر دو';
+    if (target === UNIT_DECISION_TARGET) return 'نیازمند تصمیم';
     if (target === IMPORT_TARGET_IGNORE) return 'نادیده بگیر (نگاشت‌نشده)';
     const f = state.franchises.find((x) => x.id === target) || unitById(target);
     return f ? f.name : String(target || '');
@@ -3360,16 +3523,44 @@
   function parseProjectRows(rows, opts = {}) {
     const source = opts.source || 'CSV';
     const headerIdx = Number.isInteger(opts.headerRow) ? opts.headerRow : 0;
+    const headerCount = clamp(Number.isInteger(opts.headerRowCount) ? opts.headerRowCount : 1, 1, 3);
     if (!Array.isArray(rows) || !rows.length) return { error: `فایل ${source} خالی است.` };
     if (headerIdx < 0 || headerIdx >= rows.length) return { error: `سطر عنوان ستون‌ها (سطر ${faNum(headerIdx + 1)}) در فایل ${source} وجود ندارد.` };
     let mapping = Array.isArray(opts.mapping) ? opts.mapping : null;
-    if (!mapping) mapping = (rows[headerIdx] || []).map((h) => autoMapHeader(h));
-    return parseProjectsWithMapping(rows, headerIdx, mapping, { source, unitMapping: opts.unitMapping });
+    if (!mapping) {
+      let colCount = 0;
+      for (let r = headerIdx; r < rows.length; r++) {
+        const row = rows[r] || [];
+        for (let i = row.length - 1; i >= 0; i--) {
+          if (String(row[i] == null ? '' : row[i]).trim() !== '') { colCount = Math.max(colCount, i + 1); break; }
+        }
+        if (r >= headerIdx + headerCount && r > headerIdx + 20) break;
+      }
+      mapping = combineHeaderCells(rows, headerIdx, headerCount, colCount).map((h) => autoMapHeader(h));
+    }
+    return parseProjectsWithMapping(rows, headerIdx, mapping, { source, unitMapping: opts.unitMapping, headerRowCount: headerCount });
+  }
+
+  // ترکیب عنوان ستون‌ها از چند سطر عنوان پشت‌سرهم (۱ تا ۳ سطر)؛ بخش‌های تکراری حذف می‌شوند
+  function combineHeaderCells(rows, headerIdx, headerCount, colCount) {
+    const names = [];
+    for (let i = 0; i < colCount; i++) {
+      const parts = [];
+      for (let r = 0; r < headerCount; r++) {
+        const row = rows[headerIdx + r] || [];
+        const t = String(row[i] == null ? '' : row[i]).replace(/\s+/g, ' ').trim();
+        if (t && parts.indexOf(t) === -1) parts.push(t);
+      }
+      names.push(parts.join(' - '));
+    }
+    return names;
   }
 
   function parseProjectsWithMapping(rows, headerIdx, mapping, opts = {}) {
     const source = opts.source || 'CSV';
     const gs = gSingular();
+    const headerCount = clamp(Number.isInteger(opts.headerRowCount) ? opts.headerRowCount : 1, 1, 3);
+    const dataStart = headerIdx + headerCount;
     const col = {};
     (mapping || []).forEach((field, idx) => {
       if (field && IMPORT_FIELD_IDS.indexOf(field) !== -1 && col[field] === undefined) col[field] = idx;
@@ -3377,7 +3568,7 @@
     if (col.title === undefined) {
       return { error: `ستون «عنوان فعالیت» در فایل ${source} مشخص نشده است؛ در مرحله‌ی تطبیق ستون‌ها آن را انتخاب کنید.` };
     }
-    if (rows.length <= headerIdx + 1) {
+    if (rows.length <= dataStart) {
       return { error: `فایل ${source} پس از سطر عنوان، سطر داده‌ای ندارد.` };
     }
     const getVal = (row, field) => {
@@ -3385,20 +3576,32 @@
       return i === undefined ? '' : String(row && row[i] != null ? row[i] : '').trim();
     };
 
-    /* واحدها: فقط سه واحد ثابت + «مشترکات» و «نگاشت‌نشده»؛ هیچ واحد جدیدی ساخته نمی‌شود */
+    /* واحدها: فقط سه واحد ثابت + «مشترکات» و «نگاشت‌نشده»؛ هیچ واحد جدیدی ساخته نمی‌شود
+       مقادیر چندکدی در صورت تصمیم کاربر می‌توانند «شمارش در هر دو» شوند (عضویت در همه‌ی واحدهای کدشده) */
     const hasUnitMapping = !!(opts.unitMapping && typeof opts.unitMapping === 'object');
     const importedUnitMapping = hasUnitMapping ? opts.unitMapping : {};
+    const unmappedUnit = () => ({ id: UNMAPPED_UNIT_ID, ids: [], unit: SPECIAL_UNITS[UNMAPPED_UNIT_ID], multi: false });
     const resolveImportedUnit = (raw) => {
       const key = unitValueKey(raw);
-      if (!key) return SPECIAL_UNITS[UNMAPPED_UNIT_ID];
+      if (!key) return unmappedUnit();
       let target;
       if (hasUnitMapping) target = Object.prototype.hasOwnProperty.call(importedUnitMapping, key) ? importedUnitMapping[key] : IMPORT_TARGET_IGNORE;
       else target = autoMapUnitValue(raw);
-      if (target === SHARED_UNIT_ID) return SPECIAL_UNITS[SHARED_UNIT_ID];
-      if (UNIT_IDS.indexOf(target) !== -1) return state.franchises.find((f) => f.id === target) || unitById(target) || SPECIAL_UNITS[UNMAPPED_UNIT_ID];
-      return SPECIAL_UNITS[UNMAPPED_UNIT_ID];
+      if (target === SHARED_UNIT_ID) return { id: SHARED_UNIT_ID, ids: [SHARED_UNIT_ID], unit: SPECIAL_UNITS[SHARED_UNIT_ID], multi: false };
+      if (UNIT_IDS.indexOf(target) !== -1) return { id: target, ids: [target], unit: unitById(target) || SPECIAL_UNITS[UNMAPPED_UNIT_ID], multi: false };
+      if (target === MULTI_COUNT_UNIT_ID) {
+        const hits = unitCodeHits(raw);
+        if (hits.length >= 2) return { id: hits[0], ids: hits.slice(), unit: unitById(hits[0]) || SPECIAL_UNITS[UNMAPPED_UNIT_ID], multi: true };
+        if (hits.length === 1) return { id: hits[0], ids: [hits[0]], unit: unitById(hits[0]) || SPECIAL_UNITS[UNMAPPED_UNIT_ID], multi: false };
+      }
+      // «نیازمند تصمیم»، «نادیده بگیر» یا مقدار ناشناخته ← «نگاشت‌نشده» تا دستی اصلاح شود
+      return unmappedUnit();
     };
-    const unitSummary = { wtpg: 0, swi: 0, asu1: 0, shared: 0, unmapped: 0 };
+    const unitMembershipText = (res) => {
+      if (res.multi) return res.ids.map((id) => (unitById(id) || {}).name || id).join(' + ') + ' (شمارش در هر دو)';
+      return res.unit ? res.unit.name : SPECIAL_UNITS[UNMAPPED_UNIT_ID].name;
+    };
+    const unitSummary = { wtpg: 0, swi: 0, asu1: 0, shared: 0, both: 0, unmapped: 0 };
 
     /* رشته‌ها: رشته‌های پیش‌فرض + رشته‌های سفارشی؛ رشته‌های ناشناخته‌ی فایل خودکار ساخته می‌شوند */
     const baseDisciplines = disciplineList().map((d) => ({ ...d }));
@@ -3430,6 +3633,8 @@
     const projects = [];
     const preview = [];
     const issues = [];
+    let ignored = 0;
+    const ignoredRows = [];
     const dateFields = [
       ['plannedStart', 'شروع برنامه‌ای'],
       ['plannedEnd', 'پایان برنامه‌ای'],
@@ -3443,12 +3648,17 @@
       ['actualProgress', 'درصد واقعی'],
     ];
 
-    rows.slice(headerIdx + 1).forEach((row, ri) => {
-      const rowNo = headerIdx + ri + 2; // شماره‌ی سطر در فایل (۱-based)
-      if (!row || !row.some((c) => String(c == null ? '' : c).trim() !== '')) return; // سطر خالی
-
-      const rowIssues = [];
+    rows.slice(dataStart).forEach((row, ri) => {
+      const rowNo = dataStart + ri + 1; // شماره‌ی سطر در فایل (۱-based)
+      // سطرهای کاملاً خالی یا بدون عنوان فعالیت که فقط ۱ یا ۲ سلول پر دارند: «نادیده‌گرفته‌شده» (نه خطای قرمز)
+      const populated = (row || []).reduce((n, c) => n + (String(c == null ? '' : c).trim() !== '' ? 1 : 0), 0);
       const title = getVal(row, 'title').replace(/\s+/g, ' ').trim().slice(0, 160);
+      if (!populated || (!title && populated <= 2)) {
+        ignored += 1;
+        ignoredRows.push(rowNo);
+        return;
+      }
+      const rowIssues = [];
       if (!title) rowIssues.push('عنوان فعالیت خالی است');
 
       const dates = {};
@@ -3479,8 +3689,11 @@
       const gRaw = getVal(row, 'group').replace(/\s+/g, ' ').slice(0, 120);
       const target = resolveImportedUnit(gRaw);
       if (target.id === SHARED_UNIT_ID) unitSummary.shared += 1;
-      else if (UNIT_IDS.indexOf(target.id) !== -1) unitSummary[target.id] += 1;
-      else unitSummary.unmapped += 1;
+      else if (target.id === UNMAPPED_UNIT_ID) unitSummary.unmapped += 1;
+      else {
+        target.ids.forEach((id) => { if (UNIT_IDS.indexOf(id) !== -1) unitSummary[id] += 1; });
+        if (target.multi) unitSummary.both += 1;
+      }
 
       const discRes = resolveDiscipline(getVal(row, 'discipline'));
       const discipline = discRes.d.id;
@@ -3508,9 +3721,11 @@
       const actionStatusKnown = !actionStatusRaw || !!importedActionStatus;
       const followUpRef = getVal(row, 'followUpRef').replace(/\s+/g, ' ').slice(0, 120);
       const lastAction = getVal(row, 'lastAction').replace(/\s+/g, ' ').slice(0, 1500);
+      const priority = normalizeProjectPriority(getVal(row, 'priority'), 2);
 
       const contractor = getVal(row, 'contractor').replace(/\s+/g, ' ').slice(0, 120);
       const manager = getVal(row, 'manager').replace(/\s+/g, ' ').slice(0, 100);
+      // «توضیحات» همیشه جدا از «آخرین اقدام انجام‌شده» ذخیره می‌شود
       const description = getVal(row, 'description').slice(0, 1500);
       if (contractor) {
         const ck = csvKey(contractor);
@@ -3524,6 +3739,8 @@
         id: uid('p'),
         title,
         franchiseId: target.id,
+        franchiseIds: target.ids.length ? target.ids.slice() : [target.id],
+        priority,
         discipline,
         contractor,
         manager,
@@ -3546,8 +3763,10 @@
         preview.push({
           rowNo,
           title,
-          groupName: target.name,
+          groupName: unitMembershipText(target),
           groupUnmapped: target.id === UNMAPPED_UNIT_ID,
+          groupMulti: !!target.multi,
+          priorityLabel: (PROJECT_PRIORITY_MAP[priority] || PROJECT_PRIORITY_MAP[2]).label,
           disciplineLabel: discRes.d.label,
           disciplineIsNew: !!discRes.created,
           contractor,
@@ -3574,7 +3793,8 @@
     return {
       projects, newDisciplines, newContractors, preview, issues, unitSummary,
       skipped: issues.length, skipReasons,
-      totalRows: Math.max(0, rows.length - headerIdx - 1),
+      ignored, ignoredRows,
+      totalRows: Math.max(0, rows.length - dataStart),
     };
   }
 
@@ -3689,22 +3909,46 @@
       return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
     } catch (e) { return {}; }
   }
-  function getSavedMapping(sig, colCount) {
+  function getSavedMappingEntry(sig, colCount) {
+    if (!sig) return null;
     const store = readMappingsStore();
     const entry = store[sig];
     if (!entry || !Array.isArray(entry.fields) || entry.fields.length !== colCount) return null;
     const fields = entry.fields.map((f) => (IMPORT_FIELD_IDS.indexOf(f) !== -1 ? f : ''));
-    return fields.indexOf('title') !== -1 ? fields : null;
+    if (fields.indexOf('title') === -1) return null;
+    return {
+      fields,
+      headerRowCount: clamp(Number(entry.headerRowCount) || 1, 1, 3),
+      headerRow: Number.isInteger(entry.headerRow) && entry.headerRow >= 0 ? entry.headerRow : null,
+      unitMapping: entry.unitMapping && typeof entry.unitMapping === 'object' && !Array.isArray(entry.unitMapping) ? entry.unitMapping : null,
+    };
   }
-  function saveMappingForSignature(sig, mapping) {
+  function getSavedMapping(sig, colCount) {
+    const entry = getSavedMappingEntry(sig, colCount);
+    return entry ? entry.fields : null;
+  }
+  function saveMappingForSignature(sig, mapping, extra = {}) {
     if (!sig) return false;
     try {
       const store = readMappingsStore();
-      store[sig] = {
+      const entry = {
         headers: sig.split('|'),
         fields: (mapping || []).map((f) => (IMPORT_FIELD_IDS.indexOf(f) !== -1 ? f : '')),
+        headerRowCount: clamp(Number(extra.headerRowCount) || 1, 1, 3),
         savedAt: new Date().toISOString(),
       };
+      if (Number.isInteger(extra.headerRow) && extra.headerRow >= 0) entry.headerRow = extra.headerRow;
+      if (extra.unitMapping && typeof extra.unitMapping === 'object') {
+        const um = {};
+        Object.keys(extra.unitMapping).forEach((k) => {
+          const key = unitValueKey(k);
+          const t = validUnitTarget(extra.unitMapping[k]);
+          // «نیازمند تصمیم» یک انتخاب نهایی نیست و در تطبیق ذخیره‌شده نگه داشته نمی‌شود
+          if (key && t && t !== UNIT_DECISION_TARGET) um[key] = t;
+        });
+        if (Object.keys(um).length) entry.unitMapping = um;
+      }
+      store[sig] = entry;
       const keys = Object.keys(store);
       if (keys.length > 30) {
         keys.sort((a, b) => String(store[b].savedAt || '').localeCompare(String(store[a].savedAt || '')));
@@ -3758,11 +4002,109 @@
     for (const si of candidates) {
       const rows = sheets[si].rows;
       const r = firstTextRow(rows);
-      if (r !== -1 && isTemplateHeaderRow(rows[r])) return { sheetIdx: si, headerRow: r };
+      if (r !== -1 && isTemplateHeaderRow(rows[r]) && detectHeaderRowCount(rows, r) === 1) return { sheetIdx: si, headerRow: r };
     }
     return null;
   }
   function wizSheet(wiz) { return wiz.sheets[wiz.sheetIdx] || wiz.sheets[0] || { name: '', rows: [] }; }
+  function wizHeaderCount(wiz) { return clamp(Number(wiz && wiz.headerRowCount) || 1, 1, 3); }
+
+  /* ---------- تشخیص خودکار سطر ادامه‌ی عنوان (۱ تا ۳ سطر عنوان) ---------- */
+  function headerCellLooksNumericOrDate(raw) {
+    const s = enDigits(String(raw == null ? '' : raw)).replace(/\s+/g, ' ').trim();
+    if (!s || !/\d/.test(s)) return false;
+    // سلول‌هایی که فقط عدد/تاریخ/درصد هستند (مثل ۱۴۰۳/۰۵/۱۲، ۴۵٪، 12.5)
+    if (/^[\d\s.,\/\\:\-+()٪%]+$/.test(s)) return true;
+    const first = s.split(' ')[0];
+    if (parseImportDate(first) !== null) return true;
+    return false;
+  }
+  function looksLikeContinuationHeader(rows, headerRow, candRow) {
+    const cand = rows[candRow];
+    if (!Array.isArray(cand)) return false;
+    const filled = [];
+    cand.forEach((cell, idx) => {
+      const t = wizCellText(cell);
+      if (t) filled.push({ t, idx });
+    });
+    if (filled.length < 2) return false;
+    // هیچ سلول عددی/تاریخی در سطر ادامه‌ی عنوان نیست
+    if (filled.some((x) => headerCellLooksNumericOrDate(x.t))) return false;
+    const header = rows[headerRow] || [];
+    const headerMap = header.map((h) => autoMapHeader(h));
+    const titleIdx = headerMap.indexOf('title');
+    const descIdx = headerMap.indexOf('description');
+    // سلول‌هایی که کد واحد دارند (مثل wtpg-swi-) شرح فعالیت/داده‌اند نه برچسب عنوان
+    if (filled.some((x) => unitCodeHits(x.t).length > 0)) return false;
+    if (titleIdx !== -1) {
+      const titleCell = titleIdx < cand.length ? wizCellText(cand[titleIdx]) : '';
+      // اگر ستون عنوان فعالیت در این سطر پر است، باید برچسب شناخته‌شده‌ی عنوان باشد نه شرح فعالیت
+      if (titleCell && autoMapHeaderStrict(titleCell) !== 'title') return false;
+    }
+    if (descIdx !== -1) {
+      const descCell = descIdx < cand.length ? wizCellText(cand[descIdx]) : '';
+      if (descCell.length > 24 || descCell.split(/\s+/).length > 4) return false;
+    }
+    // اکثریت سلول‌های پر، متن کوتاه زیرعنوان هستند
+    const subCount = filled.filter((x) => x.t.length <= 28 && x.t.split(/\s+/).length <= 5).length;
+    if (subCount < Math.ceil(filled.length * 0.6)) return false;
+    // دست‌کم بخشی از سلول‌ها برچسب شناخته‌شده‌ی ستون‌اند (نه داده‌ی متنی معمولی مثل نام پیمانکار یا رشته)
+    const strictCount = filled.filter((x) => !!autoMapHeaderStrict(x.t)).length;
+    return strictCount >= Math.max(1, Math.ceil(filled.length * 0.4));
+  }
+  function detectHeaderRowCount(rows, headerRow) {
+    if (!Array.isArray(rows) || headerRow < 0 || headerRow >= rows.length) return 1;
+    let count = 1;
+    while (count < 3 && headerRow + count < rows.length && looksLikeContinuationHeader(rows, headerRow, headerRow + count)) count += 1;
+    return count;
+  }
+  // عنوان‌های ترکیبی ۱ تا ۳ سطر عنوان (بدون وابستگی به wiz)
+  function combinedHeaderNames(rows, headerRow, headerCount, colCount) {
+    return combineHeaderCells(rows, headerRow, headerCount, colCount);
+  }
+
+  // اعمال خودکار تطبیق ذخیره‌شده‌ی همان فایل (عنوان‌های ستون + تعداد سطر عنوان + نگاشت واحد)
+  function tryAutoApplySavedMapping(wiz) {
+    if (!wiz) return false;
+    const rows = wizSheet(wiz).rows;
+    const hr = wiz.headerRow;
+    const detected = detectHeaderRowCount(rows, hr);
+    wiz.headerRowCount = detected;
+    wiz.headerRowCountAuto = detected > 1;
+    for (const candidateCount of [detected, 1, 2, 3]) {
+      if (candidateCount === detected) continue; // اول تشخیص خودکار، بعد سایر حالت‌های ذخیره‌شده
+      wiz.headerRowCount = candidateCount;
+      const colCount = wizColCount(wiz);
+      const names = combinedHeaderNames(rows, hr, candidateCount, colCount);
+      const sig = headerSignature(names);
+      const entry = getSavedMappingEntry(sig, names.length);
+      if (entry) {
+        wiz.headerRowCountAuto = false;
+        wiz.mapping = entry.fields.slice();
+        wiz.mappingSig = sig;
+        wiz.mappingFromSaved = true;
+        if (entry.unitMapping) wiz.unitMapping = Object.assign({}, entry.unitMapping, wiz.unitMapping || {});
+        wiz.autoAppliedSaved = true;
+        wiz.step = 'mapping';
+        return true;
+      }
+    }
+    wiz.headerRowCount = detected;
+    const colCount = wizColCount(wiz);
+    const names = combinedHeaderNames(rows, hr, detected, colCount);
+    const sig = headerSignature(names);
+    const entry = getSavedMappingEntry(sig, names.length);
+    if (entry) {
+      wiz.mapping = entry.fields.slice();
+      wiz.mappingSig = sig;
+      wiz.mappingFromSaved = true;
+      if (entry.unitMapping) wiz.unitMapping = Object.assign({}, entry.unitMapping, wiz.unitMapping || {});
+      wiz.autoAppliedSaved = true;
+      wiz.step = 'mapping';
+      return true;
+    }
+    return false;
+  }
 
   function startImportWizard(payload) {
     const sheets = (payload.sheets || []).filter((s) => s && Array.isArray(s.rows));
@@ -3776,9 +4118,12 @@
       sheetIdx: 0,
       step: 'sheet',
       headerRow: 0,
+      headerRowCount: 1,
+      headerRowCountAuto: false,
       mapping: [],
       mappingSig: '',
       mappingFromSaved: false,
+      autoAppliedSaved: false,
       mappingCache: {},
       mode: 'add',
       templatePath: false,
@@ -3792,12 +4137,14 @@
       // عنوان‌ها مطابق قالب قبلی/نمونه است؛ بدون ویزارد مستقیم به پیش‌نمایش می‌رویم
       wiz.sheetIdx = tpl.sheetIdx;
       wiz.headerRow = tpl.headerRow;
+      wiz.headerRowCount = 1;
       wiz.templatePath = true;
       prepareMappingStep(wiz, { useSaved: true });
       enterUnitStep(wiz);
     } else if (sheets.length === 1) {
       wiz.sheetIdx = 0;
       enterHeaderStep(wiz);
+      tryAutoApplySavedMapping(wiz);
     } else {
       const idx = firstDataSheetIdx(sheets);
       wiz.sheetIdx = idx !== -1 ? idx : 0;
@@ -3810,14 +4157,18 @@
     const rows = wizSheet(wiz).rows;
     const defaultRow = firstTextRow(rows);
     wiz.headerRow = defaultRow !== -1 ? defaultRow : 0;
+    const detected = detectHeaderRowCount(rows, wiz.headerRow);
+    wiz.headerRowCount = detected;
+    wiz.headerRowCountAuto = detected > 1;
+    wiz.autoAppliedSaved = false;
     wiz.step = 'header';
   }
 
-  // ستون‌های قابل نمایش: تا آخرین ستون غیرخالی در سطر عنوان یا ۲۰ سطر اول داده (حداکثر ۸۰ ستون)
-  function wizColumnHeaders(wiz) {
+  // ستون‌های قابل نمایش: تا آخرین ستون غیرخالی در سطر(های) عنوان یا ۲۰ سطر اول داده (حداکثر ۸۰ ستون)
+  function wizColCount(wiz) {
     const rows = wizSheet(wiz).rows;
     const headerRow = wiz.headerRow;
-    const headerCells = rows[headerRow] || [];
+    const hc = wizHeaderCount(wiz);
     let colCount = 0;
     const scan = (row) => {
       if (!Array.isArray(row)) return;
@@ -3825,12 +4176,14 @@
         if (String(row[i] == null ? '' : row[i]).trim() !== '') { colCount = Math.max(colCount, i + 1); break; }
       }
     };
-    scan(headerCells);
-    for (let r = headerRow + 1; r < Math.min(rows.length, headerRow + 21); r++) scan(rows[r]);
-    colCount = Math.min(colCount, 80);
-    const names = [];
-    for (let i = 0; i < colCount; i++) names.push(String(headerCells[i] == null ? '' : headerCells[i]).trim());
-    return names;
+    for (let r = headerRow; r < Math.min(rows.length, headerRow + hc); r++) scan(rows[r]);
+    for (let r = headerRow + hc; r < Math.min(rows.length, headerRow + hc + 20); r++) scan(rows[r]);
+    return Math.min(colCount, 80);
+  }
+  function wizColumnHeaders(wiz) {
+    const rows = wizSheet(wiz).rows;
+    const colCount = wizColCount(wiz);
+    return combinedHeaderNames(rows, wiz.headerRow, wizHeaderCount(wiz), colCount).map((n) => n.trim());
   }
 
   // آماده‌سازی نگاشت برای سطر عنوان انتخاب‌شده: نگاشت ذخیره‌شده (در صورت وجود) یا تشخیص خودکار
@@ -3839,11 +4192,13 @@
     const sig = headerSignature(names);
     wiz.mappingSig = sig;
     wiz.mappingFromSaved = false;
+    wiz.autoAppliedSaved = false;
     if (opts.useSaved !== false) {
-      const saved = getSavedMapping(sig, names.length);
-      if (saved) {
-        wiz.mapping = saved.slice();
+      const entry = getSavedMappingEntry(sig, names.length);
+      if (entry) {
+        wiz.mapping = entry.fields.slice();
         wiz.mappingFromSaved = true;
+        if (entry.unitMapping) wiz.unitMapping = Object.assign({}, entry.unitMapping, wiz.unitMapping || {});
         return;
       }
     }
@@ -3851,7 +4206,7 @@
       wiz.mapping = wiz.mappingCache[sig].slice();
       return;
     }
-    // تشخیص خودکار؛ برای فیلدهای تکراری فقط اولین ستون انتخاب می‌شود
+    // تشخیص خودکار ستون‌های ترکیبی؛ برای فیلدهای تکراری فقط اولین ستون انتخاب می‌شود
     const used = {};
     wiz.mapping = names.map((name) => {
       const f = autoMapHeader(name);
@@ -3863,10 +4218,12 @@
 
   /* ---------- مرحله‌ی نگاشت مقادیر واحد ---------- */
   function unitSelectOptions(selected) {
-    const opts = UNIT_DEFS.map((u) => ({ value: u.id, label: u.name }))
+    const opts = [{ value: UNIT_DECISION_TARGET, label: 'نیازمند تصمیم' }]
+      .concat(UNIT_DEFS.map((u) => ({ value: u.id, label: u.name })))
       .concat([
         { value: SHARED_UNIT_ID, label: SPECIAL_UNITS[SHARED_UNIT_ID].name },
-        { value: IMPORT_TARGET_IGNORE, label: 'نادیده بگیر' },
+        { value: MULTI_COUNT_UNIT_ID, label: 'شمارش در هر دو (عضویت چندواحدی)' },
+        { value: IMPORT_TARGET_IGNORE, label: 'نادیده بگیر (نگاشت‌نشده)' },
       ]);
     return opts.map((o) => `<option value="${esc(o.value)}" ${o.value === selected ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
   }
@@ -3875,10 +4232,18 @@
     const rows = wizSheet(wiz).rows;
     const col = (wiz.mapping || []).indexOf('group');
     if (col === -1) return [];
+    const titleCol = (wiz.mapping || []).indexOf('title');
+    const dataStart = wiz.headerRow + wizHeaderCount(wiz);
     const groups = new Map();
-    for (let r = wiz.headerRow + 1; r < rows.length; r++) {
+    for (let r = dataStart; r < rows.length; r++) {
       const row = rows[r];
-      if (!Array.isArray(row) || !row.some((c) => wizCellText(c) !== '')) continue;
+      if (!Array.isArray(row)) continue;
+      const populated = row.reduce((n, c) => n + (wizCellText(c) !== '' ? 1 : 0), 0);
+      if (!populated) continue;
+      if (titleCol !== -1) {
+        const titleText = wizCellText(row[titleCol]);
+        if (!titleText && populated <= 2) continue; // ردیف نادیده‌گرفته‌شده در تجزیه
+      }
       const raw = wizCellText(row[col]).slice(0, 120);
       const key = unitValueKey(raw);
       if (!key) continue;
@@ -3912,7 +4277,8 @@
     Object.keys((wiz && wiz.unitMapping) || {}).forEach((k) => {
       const key = unitValueKey(k);
       const target = validUnitTarget(wiz.unitMapping[k]);
-      if (key && target) store[key] = target;
+      // «نیازمند تصمیم» یک انتخاب نهایی نیست و ذخیره نمی‌شود
+      if (key && target && target !== UNIT_DECISION_TARGET) store[key] = target;
     });
     writeUnitMappingStore(store);
   }
@@ -3921,16 +4287,25 @@
     const counts = {};
     UNIT_IDS.forEach((id) => { counts[id] = 0; });
     counts[SHARED_UNIT_ID] = 0;
+    counts[MULTI_COUNT_UNIT_ID] = 0;
+    counts[UNIT_DECISION_TARGET] = 0;
     counts[IMPORT_TARGET_IGNORE] = 0;
     (wiz.unitSources || []).forEach((src) => {
-      const target = validUnitTarget((wiz.unitMapping || {})[src.key]) || IMPORT_TARGET_IGNORE;
+      const target = validUnitTarget((wiz.unitMapping || {})[src.key]) || UNIT_DECISION_TARGET;
       counts[target] = (counts[target] || 0) + src.count;
     });
     const chips = [];
     UNIT_DEFS.forEach((u) => { if (counts[u.id]) chips.push(`<span class="chip">${esc(u.name)}: ${faNum(counts[u.id])} ردیف</span>`); });
     if (counts[SHARED_UNIT_ID]) chips.push(`<span class="chip">${esc(SPECIAL_UNITS[SHARED_UNIT_ID].name)}: ${faNum(counts[SHARED_UNIT_ID])} ردیف</span>`);
+    if (counts[MULTI_COUNT_UNIT_ID]) chips.push(`<span class="chip">شمارش در هر دو: ${faNum(counts[MULTI_COUNT_UNIT_ID])} ردیف</span>`);
+    if (counts[UNIT_DECISION_TARGET]) chips.push(`<span class="chip is-warn">نیازمند تصمیم: ${faNum(counts[UNIT_DECISION_TARGET])} ردیف</span>`);
     if (counts[IMPORT_TARGET_IGNORE]) chips.push(`<span class="chip is-warn">${esc(SPECIAL_UNITS[UNMAPPED_UNIT_ID].name)} (نادیده‌گرفته‌شده): ${faNum(counts[IMPORT_TARGET_IGNORE])} ردیف</span>`);
     return chips.join('') || '<span class="muted" style="font-size:11.5px">ردیفی برای شمارش نیست.</span>';
+  }
+
+  function wizDecisionNoteHtml(count) {
+    if (!count) return '';
+    return `<div class="wiz-decision-note" role="status">${icon('alert', 15)} <span><b>${faNum(count)}</b> مقدار چندکدی نیازمند تصمیم است؛ برای ادامه یکی از واحدها، «مشترکات» یا «شمارش در هر دو» را انتخاب کنید.</span></div>`;
   }
 
   function refreshWizUnitUi() {
@@ -3940,15 +4315,35 @@
     if (!root) return;
     root.querySelectorAll('[data-wiz-unit]').forEach((sel) => {
       const key = sel.dataset.wizUnit;
-      const target = validUnitTarget((wiz.unitMapping || {})[key]) || IMPORT_TARGET_IGNORE;
+      const target = validUnitTarget((wiz.unitMapping || {})[key]) || UNIT_DECISION_TARGET;
       if (sel.value !== target) sel.value = target;
     });
     root.querySelectorAll('[data-wiz-unit-row]').forEach((row) => {
       const key = row.dataset.wizUnitRow;
-      const target = validUnitTarget((wiz.unitMapping || {})[key]) || IMPORT_TARGET_IGNORE;
+      const target = validUnitTarget((wiz.unitMapping || {})[key]) || UNIT_DECISION_TARGET;
       row.classList.toggle('is-warn', target === IMPORT_TARGET_IGNORE);
-      row.classList.toggle('is-shared', target === SHARED_UNIT_ID);
+      row.classList.toggle('is-decide', target === UNIT_DECISION_TARGET);
+      row.classList.toggle('is-shared', target === SHARED_UNIT_ID || target === MULTI_COUNT_UNIT_ID);
     });
+    const pending = (wiz.unitSources || []).filter((src) => (validUnitTarget((wiz.unitMapping || {})[src.key]) || autoMapUnitValue(src.sample)) === UNIT_DECISION_TARGET).length;
+    let note = root.querySelector('.wiz-decision-note');
+    if (pending) {
+      if (note) note.outerHTML = wizDecisionNoteHtml(pending);
+      else {
+        const list = root.querySelector('.wiz-unit-list');
+        if (list) list.insertAdjacentHTML('beforebegin', wizDecisionNoteHtml(pending));
+      }
+    } else if (note) note.remove();
+    const next = root.querySelector('[data-action="wiz-unit-next"]');
+    if (next) {
+      if (pending) {
+        next.setAttribute('aria-disabled', 'true');
+        next.setAttribute('title', 'ابتدا مقدارهای نیازمند تصمیم را مشخص کنید');
+      } else {
+        next.removeAttribute('aria-disabled');
+        next.removeAttribute('title');
+      }
+    }
     const sum = root.querySelector('#wiz-unit-summary');
     if (sum) sum.innerHTML = wizUnitSummaryHtml(wiz);
   }
@@ -3959,9 +4354,10 @@
     const colIdx = (wiz.mapping || []).indexOf('group');
     const colName = colIdx === -1 ? '' : (names[colIdx] || `ستون ${faNum(colIdx + 1)}`);
     const sources = wiz.unitSources || [];
+    const decisionCount = sources.filter((src) => (validUnitTarget((wiz.unitMapping || {})[src.key]) || autoMapUnitValue(src.sample)) === UNIT_DECISION_TARGET).length;
     const rowsHtml = sources.map((src) => {
       const target = validUnitTarget((wiz.unitMapping || {})[src.key]) || autoMapUnitValue(src.sample);
-      const cls = target === IMPORT_TARGET_IGNORE ? ' is-warn' : target === SHARED_UNIT_ID ? ' is-shared' : '';
+      const cls = target === IMPORT_TARGET_IGNORE ? ' is-warn' : target === UNIT_DECISION_TARGET ? ' is-decide' : (target === SHARED_UNIT_ID || target === MULTI_COUNT_UNIT_ID) ? ' is-shared' : '';
       const extra = src.samples.slice(1);
       return `<div class="wiz-unit-row${cls}" data-wiz-unit-row="${esc(src.key)}">
         <div class="wiz-unit-src">
@@ -3976,18 +4372,19 @@
         </div>
       </div>`;
     }).join('');
-    const body = `<p class="wiz-lead">${icon('info', 15)} <span>مقادیر یکتای ستون <b>«${esc(colName || gs)}»</b> را به یکی از سه ${esc(gPlural())} ثابت، <b>«مشترکات»</b> یا <b>«نادیده بگیر»</b> نگاشت کنید. مقدارهای ناشناخته هرگز ${esc(gs)} جدید نمی‌سازند و در صورت «نادیده بگیر» در «نگاشت‌نشده» قرار می‌گیرند تا دستی اصلاح شوند.</span></p>
+    const body = `<p class="wiz-lead">${icon('info', 15)} <span>مقادیر یکتای ستون <b>«${esc(colName || gs)}»</b> را به یکی از سه ${esc(gPlural())} ثابت، <b>«مشترکات»</b>، <b>«شمارش در هر دو»</b> یا <b>«نادیده بگیر»</b> نگاشت کنید. مقدارهای دارای بیش از یک کد واحد (مثل <code dir="ltr">wtpg-swi-</code>) به‌صورت پیش‌فرض روی «نیازمند تصمیم» هستند؛ یکی از واحدها، «مشترکات» یا «شمارش در هر دو» را انتخاب کنید. مقدارهای ناشناخته هرگز ${esc(gs)} جدید نمی‌سازند و در صورت «نادیده بگیر» در «نگاشت‌نشده» قرار می‌گیرند تا دستی اصلاح شوند.</span></p>
       ${colIdx === -1
         ? `<div class="wiz-unit-empty">${icon('alert', 15)} ستونی به فیلد «${esc(gs)}» اختصاص نیافته است؛ همه‌ی ردیف‌های این فایل در «نگاشت‌نشده» قرار می‌گیرند. برای نگاشت، به مرحله‌ی تطبیق ستون‌ها برگردید و ستون ${esc(gs)} را انتخاب کنید.</div>`
         : sources.length
-          ? `<p class="wiz-hint">${icon('sparkles', 14)} ${faNum(sources.length)} مقدار یکتا (بی‌حساسیت به بزرگی/کوچکی حروف، فاصله و پرانتز)؛ مقادیر دارای کد <code dir="ltr">wtpg</code>، <code dir="ltr">swi</code> یا <code dir="ltr">asu</code> خودکار نگاشت شده‌اند و مقدارهای چندکدی مثل <code dir="ltr">wtpg-swi-</code> خودکار به «مشترکات» رفته‌اند.</p>
+          ? `<p class="wiz-hint">${icon('sparkles', 14)} ${faNum(sources.length)} مقدار یکتا (بی‌حساسیت به بزرگی/کوچکی حروف، فاصله و پرانتز)؛ مقادیر تک‌کدی دارای <code dir="ltr">wtpg</code>، <code dir="ltr">swi</code> یا <code dir="ltr">asu</code> خودکار به همان واحد نگاشت شده‌اند و مقدارهای چندکدی در انتظار تصمیم شما هستند.</p>
+            ${wizDecisionNoteHtml(decisionCount)}
             <div class="wiz-unit-list">${rowsHtml}</div>`
           : `<div class="wiz-unit-empty">${icon('info', 15)} در ستون «${esc(colName || gs)}» مقدار غیرخالی پیدا نشد؛ همه‌ی ردیف‌ها در «نگاشت‌نشده» قرار می‌گیرند.</div>`}
       <div class="wiz-unit-summary" id="wiz-unit-summary" aria-live="polite">${wizUnitSummaryHtml(wiz)}</div>
-      <p class="wiz-hint wiz-save-hint">${icon('database', 14)} <span>این نگاشت در حافظه‌ی مرورگر ذخیره می‌شود و در واردسازی‌های بعدی برای همین مقادیر خودکار اعمال خواهد شد.</span></p>`;
+      <p class="wiz-hint wiz-save-hint">${icon('database', 14)} <span>این نگاشت همراه با تطبیق ستون‌ها و تعداد سطر عنوان در حافظه‌ی مرورگر ذخیره می‌شود و در واردسازی‌های بعدی برای همین مقادیر و همین فایل خودکار اعمال خواهد شد.</span></p>`;
     const foot = `<div class="modal-foot wiz-foot">
         <button type="button" class="btn btn-ghost push" data-action="wiz-go-step" data-step="mapping">${icon('arrowRight', 16)} بازگشت به تطبیق ستون‌ها</button>
-        <button type="button" class="btn btn-primary" data-action="wiz-unit-next">ادامه: پیش‌نمایش ${icon('arrowLeft', 16)}</button>
+        <button type="button" class="btn btn-primary" data-action="wiz-unit-next" ${decisionCount ? 'aria-disabled="true" title="ابتدا مقدارهای نیازمند تصمیم را مشخص کنید"' : ''}>ادامه: پیش‌نمایش ${icon('arrowLeft', 16)}</button>
       </div>`;
     wizShell(wiz, body, { title: 'نگاشت مقادیر ستون واحد', label: 'نگاشت مقادیر واحد', foot });
     refreshWizUnitUi();
@@ -4004,7 +4401,7 @@
 
   function buildPreviewResult(wiz) {
     const sheet = wizSheet(wiz);
-    wiz.result = parseProjectsWithMapping(sheet.rows, wiz.headerRow, wiz.mapping, { source: wiz.sourceLabel, unitMapping: wiz.unitMapping || {} });
+    wiz.result = parseProjectsWithMapping(sheet.rows, wiz.headerRow, wiz.mapping, { source: wiz.sourceLabel, unitMapping: wiz.unitMapping || {}, headerRowCount: wizHeaderCount(wiz) });
     if (wiz.result && !wiz.result.error) wiz.result.sheetName = sheet.name;
     return wiz.result;
   }
@@ -4079,47 +4476,69 @@
   function renderWizHeader(wiz) {
     const rows = wizSheet(wiz).rows;
     const hr = wiz.headerRow;
+    const hc = wizHeaderCount(wiz);
+    const autoCount = detectHeaderRowCount(rows, hr);
     const emptyRow = !(rows[hr] && rows[hr].some((c) => wizCellText(c) !== ''));
+    const beyond = hr + hc >= rows.length;
     const currentExcerpt = wizRowExcerpt(rows[hr], 6, 32);
+    const combinedNames = wizColumnHeaders(wiz).filter(Boolean);
     const rowIdxs = [];
     for (let i = 0; i < Math.min(rows.length, 10); i++) rowIdxs.push(i);
     if (hr >= 10 && hr < rows.length && rowIdxs.indexOf(hr) === -1) rowIdxs.push(hr);
     const rowButtons = rowIdxs.map((i) => {
       const ex = wizRowExcerpt(rows[i], 6, 28);
       const active = i === hr;
-      return `<button type="button" class="wiz-row-btn ${active ? 'is-active' : ''}" data-action="wiz-pick-header-row" data-row="${i}" aria-pressed="${active}">
-        <span class="wiz-row-no">سطر ${faNum(i + 1)}</span>
+      const isCont = i > hr && i < hr + hc;
+      return `<button type="button" class="wiz-row-btn ${active ? 'is-active' : ''} ${isCont ? 'is-cont' : ''}" data-action="wiz-pick-header-row" data-row="${i}" aria-pressed="${active}">
+        <span class="wiz-row-no">سطر ${faNum(i + 1)}${isCont ? ' <small class="wiz-row-sub">ادامه‌ی عنوان</small>' : ''}</span>
         <span class="wiz-row-text">${ex ? esc(ex) : '<i>سطر خالی</i>'}</span>
-        <span class="wiz-row-check">${active ? icon('check', 14, 3) : ''}</span>
+        <span class="wiz-row-check">${active ? icon('check', 14, 3) : isCont ? icon('layers', 13) : ''}</span>
       </button>`;
     }).join('');
     const maxRow = faNum(Math.max(1, rows.length));
-    const body = `<p class="wiz-lead">${icon('info', 15)} <span>سطری که <b>نام ستون‌ها</b> در آن است را انتخاب کنید. اگر چند سطر عنوان یا توضیح بالای جدول دارید، همان سطر جدول را برگزینید؛ سطرهای بالاتر نادیده گرفته می‌شوند.</span></p>
-      <div class="wiz-row-field">
-        <label for="wiz-header-row">شماره‌ی سطر عنوان ستون‌ها (در فایل)</label>
-        <div class="wiz-row-input">
-          <input class="input wiz-row-num" id="wiz-header-row" type="text" inputmode="numeric" autocomplete="off" dir="ltr" value="${faNum(hr + 1)}" aria-describedby="wiz-header-hint">
-          <span id="wiz-header-hint" class="wiz-hint">از ۱ تا ${maxRow} • پیش‌فرض: اولین سطر دارای متن</span>
+    const countOpts = [1, 2, 3].map((n) => `<option value="${n}" ${n === hc ? 'selected' : ''}>${faNum(n)} سطر</option>`).join('');
+    const countNote = hc > 1
+      ? `سطر عنوان از سطر ${faNum(hr + 1)} تا ${faNum(Math.min(rows.length, hr + hc))}${autoCount > 1 && autoCount === hc ? ' • سطر ادامه‌ی عنوان خودکار تشخیص داده شد' : ''}`
+      : (autoCount > 1 ? `سطر ${faNum(hr + 2)} شبیه ادامه‌ی عنوان است؛ اگر عنوان‌ها دو سطری هستند «۲ سطر» را انتخاب کنید.` : 'عنوان ستون‌ها فقط در یک سطر است.');
+    const body = `<p class="wiz-lead">${icon('info', 15)} <span>سطری که <b>نام ستون‌ها</b> در آن شروع می‌شود و <b>تعداد سطرهای عنوان</b> (۱ تا ۳ سطر پشت‌سرهم) را مشخص کنید. اگر سطر بعدی ادامه‌ی عنوان‌ها باشد (بدون عدد/تاریخ و بدون شرح فعالیت) خودکار تشخیص داده می‌شود. سطرهای بالاتر نادیده گرفته می‌شوند.</span></p>
+      <div class="wiz-row-grid">
+        <div class="wiz-row-field">
+          <label for="wiz-header-row">شماره‌ی سطر عنوان ستون‌ها (در فایل)</label>
+          <div class="wiz-row-input">
+            <input class="input wiz-row-num" id="wiz-header-row" type="text" inputmode="numeric" autocomplete="off" dir="ltr" value="${faNum(hr + 1)}" aria-describedby="wiz-header-hint">
+            <span id="wiz-header-hint" class="wiz-hint">از ۱ تا ${maxRow} • پیش‌فرض: اولین سطر دارای متن</span>
+          </div>
+        </div>
+        <div class="wiz-row-field">
+          <label for="wiz-header-count">تعداد سطرهای عنوان</label>
+          <div class="select-wrap wiz-header-count-wrap">
+            <span data-icon="layers" data-icon-size="16"></span>
+            <select class="input" id="wiz-header-count" aria-label="تعداد سطرهای عنوان" aria-describedby="wiz-header-count-hint">${countOpts}</select>
+          </div>
+          <span id="wiz-header-count-hint" class="wiz-hint">${esc(countNote)}</span>
         </div>
       </div>
       ${emptyRow
         ? `<p class="wiz-alert">${icon('alert', 15)} <span>سطر ${faNum(hr + 1)} خالی است؛ سطری را انتخاب کنید که نام ستون‌ها در آن باشد.</span></p>`
-        : `<p class="wiz-hint wiz-row-preview">${icon('fileSpreadsheet', 14)} <span>محتوای سطر ${faNum(hr + 1)}: ${esc(currentExcerpt || '—')}</span></p>`}
-      <p class="wiz-subtitle">پیش‌نمایش سطرهای فایل (برای انتخاب کلیک کنید)</p>
+        : beyond
+          ? `<p class="wiz-alert">${icon('alert', 15)} <span>با ${faNum(hc)} سطر عنوان، سطری برای داده باقی نمی‌ماند؛ تعداد سطرهای عنوان یا سطر شروع را اصلاح کنید.</span></p>`
+          : `<p class="wiz-hint wiz-row-preview">${icon('fileSpreadsheet', 14)} <span>محتوای سطر ${faNum(hr + 1)}: ${esc(currentExcerpt || '—')}</span></p>
+             <p class="wiz-hint wiz-row-preview wiz-combined-preview">${icon('layers', 14)} <span><b>عنوان‌های ترکیبی ستون‌ها${hc > 1 ? ` (${faNum(hc)} سطر)` : ''}:</b> ${combinedNames.length ? combinedNames.slice(0, 12).map((n) => `«${esc(n.length > 34 ? n.slice(0, 34) + '…' : n)}»`).join('، ') : '—'}${combinedNames.length > 12 ? ` و ${faNum(combinedNames.length - 12)} ستون دیگر` : ''}</span></p>`}
+      <p class="wiz-subtitle">پیش‌نمایش سطرهای فایل (برای انتخاب سطر شروع عنوان کلیک کنید)</p>
       <div class="wiz-row-list">${rowButtons}</div>`;
     const backBtn = wiz.sheets.length > 1
       ? `<button type="button" class="btn btn-ghost push" data-action="wiz-go-step" data-step="sheet">${icon('arrowRight', 16)} انتخاب برگه</button>`
       : `<button type="button" class="btn btn-ghost push" data-action="close-modal">${icon('x', 16)} انصراف</button>`;
     const foot = `<div class="modal-foot wiz-foot">
         ${backBtn}
-        <button type="button" class="btn btn-primary" data-action="wiz-header-next" ${emptyRow ? 'disabled' : ''}>ادامه: تطبیق ستون‌ها ${icon('arrowLeft', 16)}</button>
+        <button type="button" class="btn btn-primary" data-action="wiz-header-next" ${emptyRow || beyond ? 'disabled' : ''}>ادامه: تطبیق ستون‌ها ${icon('arrowLeft', 16)}</button>
       </div>`;
     wizShell(wiz, body, { title: 'انتخاب سطر عنوان ستون‌ها', label: 'انتخاب سطر عنوان ستون‌ها', foot });
   }
 
   function renderWizMapping(wiz) {
     const rows = wizSheet(wiz).rows;
-    const sampleRow = rows[wiz.headerRow + 1] || [];
+    const sampleRow = rows[wiz.headerRow + wizHeaderCount(wiz)] || [];
     const names = wizColumnHeaders(wiz);
     const issue = mappingIssue(wiz.mapping);
     const fieldOptions = (selected) => IMPORT_FIELDS.map((f) => `<option value="${f.id}" ${selected === f.id ? 'selected' : ''}>${esc(f.label)}${f.required ? ' *' : ''}</option>`).join('');
@@ -4145,7 +4564,8 @@
     const savedNote = wiz.mappingFromSaved
       ? `${icon('checkCircle', 15)} <span>تطبیق ذخیره‌شده‌ی قبلی برای همین عنوان‌های ستون به‌صورت خودکار اعمال شد؛ در صورت نیاز تغییر دهید. <button type="button" class="link-btn" data-action="wiz-auto-map">تشخیص خودکار مجدد</button></span>`
       : `${icon('info', 15)} <span>ستون‌های مشابه («شرح فعالیت»، «Activity»، «پیمانکار»، «% پیشرفت» و…) خودکار تشخیص داده شده‌اند. <button type="button" class="link-btn" data-action="wiz-auto-map">تشخیص خودکار مجدد</button></span>`;
-    const body = `<p class="wiz-lead">${icon('info', 15)} <span>برای هر ستون فایل، فیلد متناظر در داشبورد را انتخاب کنید. فقط فیلد <b>«عنوان فعالیت»</b> اجباری است؛ ستون‌های بی‌ربط را روی «نادیده بگیر» بگذارید.</span></p>
+    const body = `<p class="wiz-lead">${icon('info', 15)} <span>برای هر ستون فایل، فیلد متناظر در داشبورد را انتخاب کنید. فقط فیلد <b>«عنوان فعالیت»</b> اجباری است؛ ستون‌های بی‌ربط را روی «نادیده بگیر» بگذارید. ستون‌های متنی ناشناخته را می‌توانید روی «توضیحات» بگذارید تا جدا از «آخرین اقدام انجام‌شده» ذخیره شوند.</span></p>
+      ${wizHeaderCount(wiz) > 1 ? `<p class="wiz-hint wiz-combined-note">${icon('layers', 14)} <span>عنوان ستون‌ها از <b>${faNum(wizHeaderCount(wiz))} سطر عنوان</b> (سطر ${faNum(wiz.headerRow + 1)} تا ${faNum(wiz.headerRow + wizHeaderCount(wiz))}) ترکیب شده است.</span></p>` : ''}
       <p class="wiz-saved-note ${wiz.mappingFromSaved ? '' : 'is-soft'}">${savedNote}</p>
       <div class="wiz-map-head" aria-hidden="true"><span>نام ستون در فایل</span><span></span><span>فیلد در داشبورد</span></div>
       <div class="wiz-map-list">${colRows}</div>
@@ -4202,18 +4622,25 @@
 
     const valid = r.projects.length;
     const issueCount = r.issues.length;
+    const ignoredCount = r.ignored || 0;
+    const hc = wizHeaderCount(wiz);
     const emptyValid = valid === 0;
     const summary = `<div class="wiz-summary">
         <span class="wiz-sum-stat is-ok"><b>${faNum(valid)}</b><small>فعالیت معتبر</small></span>
         <span class="wiz-sum-stat ${issueCount ? 'is-bad' : ''}"><b>${faNum(issueCount)}</b><small>ردیف دارای خطا</small></span>
+        <span class="wiz-sum-stat"><b>${faNum(ignoredCount)}</b><small>ردیف نادیده‌گرفته‌شده</small></span>
         <span class="wiz-sum-stat"><b>${faNum(r.totalRows)}</b><small>کل ردیف‌های داده</small></span>
-        <span class="wiz-sum-stat"><b>${faNum(wiz.headerRow + 1)}</b><small>سطر عنوان</small></span>
+        <span class="wiz-sum-stat"><b>${faNum(wiz.headerRow + 1)}</b><small>سطر عنوان${hc > 1 ? ` • ${faNum(hc)} سطر` : ''}</small></span>
       </div>`;
+    const ignoredHtml = ignoredCount
+      ? `<p class="wiz-ignored-note" role="status">${icon('inbox', 15)} <span><b>${faNum(ignoredCount)}</b> ردیف خالی/ناقص نادیده گرفته شد</span></p>`
+      : '';
 
     const previewRowsHtml = r.preview.map((p) => `<tr>
         <td class="wiz-td-row">${faNum(p.rowNo)}</td>
         <td class="wiz-td-title">${esc(p.title)}</td>
-        <td>${esc(p.groupName)}${p.groupUnmapped ? ' <span class="wiz-tag-new">نیازمند اصلاح</span>' : ''}</td>
+        <td class="wiz-td-priority">${esc(p.priorityLabel || '')}</td>
+        <td>${esc(p.groupName)}${p.groupMulti ? ' <span class="wiz-tag-new">چندواحدی</span>' : ''}${p.groupUnmapped ? ' <span class="wiz-tag-new">نیازمند اصلاح</span>' : ''}</td>
         <td>${esc(p.disciplineLabel)}${p.disciplineIsNew ? ' <span class="wiz-tag-new">جدید</span>' : ''}</td>
         <td>${wizDash(p.contractor)}</td>
         <td>${wizDash(p.manager)}</td>
@@ -4233,7 +4660,7 @@
       <div class="wiz-table-wrap" tabindex="0" role="region" aria-label="جدول پیش‌نمایش فعالیت‌های تبدیل‌شده">
         <table class="wiz-table">
           <thead><tr>
-            <th>ردیف</th><th>عنوان فعالیت</th><th>${esc(gs)}</th><th>رشته‌ی کاری</th><th>پیمانکار</th><th>مسئول</th>
+            <th>ردیف</th><th>عنوان فعالیت</th><th>اولویت</th><th>${esc(gs)}</th><th>رشته‌ی کاری</th><th>پیمانکار</th><th>مسئول</th>
             <th>برنامه‌ای (شروع / پایان)</th><th>واقعی (شروع / پایان)</th><th>پیشرفت برنامه‌ای / واقعی</th><th>وضعیت</th>
             <th>وضعیت اقدام</th><th>تاریخ پیگیری</th><th>مرجع پیگیری</th><th>آخرین اقدام انجام‌شده</th><th>تاریخ بروزرسانی</th><th>توضیحات</th>
           </tr></thead>
@@ -4245,6 +4672,7 @@
     const unitChips = [];
     UNIT_DEFS.forEach((u) => { if (us[u.id]) unitChips.push(`<span class="chip">${esc(u.name)}: ${faNum(us[u.id])} فعالیت</span>`); });
     if (us.shared) unitChips.push(`<span class="chip wiz-chip-new">${esc(SPECIAL_UNITS[SHARED_UNIT_ID].name)}: ${faNum(us.shared)} فعالیت</span>`);
+    if (us.both) unitChips.push(`<span class="chip wiz-chip-new">شمارش در هر دو (عضویت چندواحدی): ${faNum(us.both)} فعالیت</span>`);
     if (us.unmapped) unitChips.push(`<span class="chip">${esc(SPECIAL_UNITS[UNMAPPED_UNIT_ID].name)}: ${faNum(us.unmapped)} فعالیت (نیازمند اصلاح دستی)</span>`);
     const unitNote = unitChips.length ? `<div class="wiz-unit-summary" aria-label="توزیع فعالیت‌ها میان واحدها">${unitChips.join('')}</div>` : '';
     const newChips = [];
@@ -4279,6 +4707,7 @@
       ${unitNote}
       ${previewBlock}
       ${newBlock}
+      ${ignoredHtml}
       ${issuesHtml}
       ${emptyValid ? `<p class="wiz-alert">${icon('alert', 16)} <span>هیچ ردیف معتبری پیدا نشد؛ هیچ تغییری در داده‌ها اعمال نمی‌شود. فایل یا تطبیق ستون‌ها را اصلاح کنید.</span></p>` : modesBlock}`;
 
@@ -4334,7 +4763,7 @@
           <li>${icon('database', 15)} <span>پیش از جایگزینی، پشتیبان JSON داده‌های فعلی به‌صورت خودکار در حافظه‌ی مرورگر (localStorage) ذخیره می‌شود.</span></li>
           <li>${icon('check', 15)} <span>سه واحد ثابت سامانه (واحد آب WTPG، واحد آبگیر SWI و واحد هوای شماره یک ASU1) حفظ می‌شوند و فعالیت‌ها بر اساس «نگاشت مقادیر واحد» به آن‌ها، «مشترکات» یا «نگاشت‌نشده» اختصاص می‌یابند${r.unitSummary && r.unitSummary.unmapped ? ` (${faNum(r.unitSummary.unmapped)} فعالیت در نگاشت‌نشده)` : ''}؛ هیچ واحد جدیدی ساخته نمی‌شود.</span></li>
           ${r.newDisciplines.length ? `<li>${icon('check', 15)} <span>رشته‌ی کاری جدید: ${r.newDisciplines.map((d) => `«${esc(d.label)}»`).join('، ')}.</span></li>` : ''}
-          <li>${icon('info', 15)} <span>${faNum(r.skipped)} ردیف دارای خطای فایل وارد نمی‌شود.</span></li>
+          <li>${icon('info', 15)} <span>${faNum(r.skipped)} ردیف دارای خطای فایل وارد نمی‌شود${r.ignored ? ` و ${faNum(r.ignored)} ردیف خالی/ناقص نادیده گرفته می‌شود` : ''}.</span></li>
         </ul>
       </div>`;
     const foot = `<div class="modal-foot wiz-foot">
@@ -4349,6 +4778,7 @@
     if (!r || r.error || !r.projects.length) return;
     const count = r.projects.length;
     const skipped = r.skipped;
+    const ignored = r.ignored || 0;
     if (!Array.isArray(state.disciplines) || !state.disciplines.length) state.disciplines = DISCIPLINES.map((d) => ({ ...d }));
     r.newDisciplines.forEach((d) => {
       if (!state.disciplines.some((x) => x.id === d.id)) state.disciplines.push({ id: d.id, label: d.label, color: d.color });
@@ -4356,10 +4786,13 @@
     r.projects.forEach((p) => { state.projects.push(p); });
     ui.followUpFilters = freshFollowUpFilters();
     persistWizUnitMapping(wiz);
-    saveMappingForSignature(wiz.mappingSig, wiz.mapping);
+    saveMappingForSignature(wiz.mappingSig, wiz.mapping, { headerRowCount: wizHeaderCount(wiz), headerRow: wiz.headerRow, unitMapping: wiz.unitMapping });
     save();
     closeModal();
-    toast(`${faNum(count)} فعالیت از ${wiz.sourceLabel} وارد شد${skipped ? ` و ${faNum(skipped)} ردیف دارای خطا نادیده گرفته شد` : ''}.`, 'success');
+    const notes = [];
+    if (skipped) notes.push(`${faNum(skipped)} ردیف دارای خطا`);
+    if (ignored) notes.push(`${faNum(ignored)} ردیف خالی/ناقص`);
+    toast(`${faNum(count)} فعالیت از ${wiz.sourceLabel} وارد شد${notes.length ? ` و ${notes.join(' و ')} نادیده گرفته شد` : ''}.`, 'success');
     render();
   }
 
@@ -4404,10 +4837,10 @@
     ui.taskFilters = freshTaskFilters();
     ui.followUpFilters = freshFollowUpFilters();
     persistWizUnitMapping(wiz);
-    saveMappingForSignature(wiz.mappingSig, wiz.mapping);
+    saveMappingForSignature(wiz.mappingSig, wiz.mapping, { headerRowCount: wizHeaderCount(wiz), headerRow: wiz.headerRow, unitMapping: wiz.unitMapping });
     save();
     closeModal();
-    toast(`${faNum(nextProjects.length)} فعالیت جایگزین شد؛ پشتیبان خودکار داده‌های قبلی در حافظه‌ی مرورگر ذخیره شد.`, 'success');
+    toast(`${faNum(nextProjects.length)} فعالیت جایگزین شد${r.ignored ? ` و ${faNum(r.ignored)} ردیف خالی/ناقص نادیده گرفته شد` : ''}؛ پشتیبان خودکار داده‌های قبلی در حافظه‌ی مرورگر ذخیره شد.`, 'success');
     render();
   }
 
@@ -4418,6 +4851,10 @@
     const row = rows[wiz.headerRow];
     if (!row || !row.some((c) => wizCellText(c) !== '')) {
       toast('سطر انتخابی خالی است؛ سطری را انتخاب کنید که نام ستون‌ها در آن باشد.', 'error');
+      return;
+    }
+    if (wiz.headerRow + wizHeaderCount(wiz) >= rows.length) {
+      toast('با تعداد سطرهای عنوان انتخاب‌شده، سطری برای داده باقی نمی‌ماند؛ تعداد سطرهای عنوان یا سطر شروع را اصلاح کنید.', 'error');
       return;
     }
     prepareMappingStep(wiz, { useSaved: true });
@@ -4435,7 +4872,7 @@
       return;
     }
     wiz.mappingCache[wiz.mappingSig] = wiz.mapping.slice();
-    saveMappingForSignature(wiz.mappingSig, wiz.mapping);
+    saveMappingForSignature(wiz.mappingSig, wiz.mapping, { headerRowCount: wizHeaderCount(wiz), headerRow: wiz.headerRow, unitMapping: wiz.unitMapping });
     enterUnitStep(wiz);
     renderWizard();
   }
@@ -4451,7 +4888,14 @@
       mapping[src.key] = validUnitTarget(prev[src.key]) || validUnitTarget(saved[src.key]) || autoMapUnitValue(src.sample);
     });
     wiz.unitMapping = mapping;
+    const undecided = wiz.unitSources.filter((src) => mapping[src.key] === UNIT_DECISION_TARGET);
+    if (undecided.length) {
+      refreshWizUnitUi();
+      toast(`برای ${faNum(undecided.length)} مقدار چندکدی هنوز تصمیمی گرفته نشده است؛ یکی از واحدها، «مشترکات» یا «شمارش در هر دو» را انتخاب کنید.`, 'error');
+      return;
+    }
     persistWizUnitMapping(wiz);
+    saveMappingForSignature(wiz.mappingSig, wiz.mapping, { headerRowCount: wizHeaderCount(wiz), headerRow: wiz.headerRow, unitMapping: wiz.unitMapping });
     buildPreviewResult(wiz);
     wiz.step = 'preview';
     renderWizard();
@@ -4519,12 +4963,12 @@
         return `${j.jy}/${pad2(j.jm)}/${pad2(j.jd)}`;
       } catch (e) { return ''; }
     };
-    const headers = ['عنوان فعالیت', 'واحد', 'رشته کاری', 'پیمانکار', 'مسئول', 'تاریخ شروع برنامه‌ای', 'تاریخ پایان برنامه‌ای', 'تاریخ شروع واقعی', 'تاریخ پایان واقعی', 'پیشرفت برنامه‌ای', 'پیشرفت واقعی', 'وضعیت', 'وضعیت اقدام', 'تاریخ پیگیری', 'مرجع پیگیری کننده', 'آخرین اقدام انجام شده', 'تاریخ بروزرسانی', 'توضیحات'];
+    const headers = ['عنوان فعالیت', 'واحد', 'رشته کاری', 'پیمانکار', 'مسئول', 'تاریخ شروع برنامه‌ای', 'تاریخ پایان برنامه‌ای', 'تاریخ شروع واقعی', 'تاریخ پایان واقعی', 'پیشرفت برنامه‌ای', 'پیشرفت واقعی', 'وضعیت', 'درجه اولویت', 'وضعیت اقدام', 'تاریخ پیگیری', 'مرجع پیگیری کننده', 'آخرین اقدام انجام شده', 'تاریخ بروزرسانی', 'توضیحات'];
     const rows = [
       headers,
-      ['فونداسیون و اسکلت بتنی مخازن', UNIT_DEFS[0].name, 'اجرا', 'شرکت عمران آبان', 'امیر حسینی', isoToJalaliSlash(addDays(-30)), isoToJalaliSlash(addDays(20)), isoToJalaliSlash(addDays(-28)), '', 60, 45, 'در حال انجام', 'در حال پیگیری', isoToJalaliSlash(addDays(3)), 'امیر حسینی / دفتر فنی', 'پیگیری تأمین میلگرد و تأیید نقشه‌های اجرایی', addDays(-1), 'نمونه ردیف در حال انجام با تاریخ شمسی'],
-      ['نصب روشنایی و تابلوهای برق آبگیر', UNIT_DEFS[1].name, 'تحویل‌دهی', 'برق و صنعت پارس', 'رضا کریمی', isoToJalaliSlash(addDays(-60)), isoToJalaliSlash(addDays(-10)), isoToJalaliSlash(addDays(-58)), isoToJalaliSlash(addDays(-8)), 100, 100, 'تکمیل', 'بسته‌شده', '', 'رضا کریمی', 'تحویل مدارک و تست نهایی روشنایی انجام شد', addDays(-8), 'نمونه ردیف تکمیل‌شده'],
-      ['تست و راه‌اندازی کمپرسور واحد هوا', UNIT_DEFS[2].name, 'راه‌اندازی', '', 'حسین محمدنژاد', addDays(5), addDays(25), '', '', 0, 0, 'شروع‌نشده', 'باز', addDays(12), 'حسین محمدنژاد', 'هماهنگی جلسه‌ی راه‌اندازی با پیمانکار', addDays(-2), 'نمونه با تاریخ میلادی'],
+      ['فونداسیون و اسکلت بتنی مخازن', UNIT_DEFS[0].name, 'اجرا', 'شرکت عمران آبان', 'امیر حسینی', isoToJalaliSlash(addDays(-30)), isoToJalaliSlash(addDays(20)), isoToJalaliSlash(addDays(-28)), '', 60, 45, 'در حال انجام', 1, 'در حال پیگیری', isoToJalaliSlash(addDays(3)), 'امیر حسینی / دفتر فنی', 'پیگیری تأمین میلگرد و تأیید نقشه‌های اجرایی', addDays(-1), 'نمونه ردیف در حال انجام با تاریخ شمسی'],
+      ['نصب روشنایی و تابلوهای برق آبگیر', UNIT_DEFS[1].name, 'تحویل‌دهی', 'برق و صنعت پارس', 'رضا کریمی', isoToJalaliSlash(addDays(-60)), isoToJalaliSlash(addDays(-10)), isoToJalaliSlash(addDays(-58)), isoToJalaliSlash(addDays(-8)), 100, 100, 'تکمیل', 2, 'بسته‌شده', '', 'رضا کریمی', 'تحویل مدارک و تست نهایی روشنایی انجام شد', addDays(-8), 'نمونه ردیف تکمیل‌شده'],
+      ['تست و راه‌اندازی کمپرسور واحد هوا', UNIT_DEFS[2].name, 'راه‌اندازی', '', 'حسین محمدنژاد', addDays(5), addDays(25), '', '', 0, 0, 'شروع‌نشده', 3, 'باز', addDays(12), 'حسین محمدنژاد', 'هماهنگی جلسه‌ی راه‌اندازی با پیمانکار', addDays(-2), 'نمونه با تاریخ میلادی'],
     ];
     return { headers, rows };
   }
@@ -4700,7 +5144,9 @@
       wiz.sheetIdx = idx;
       wiz.templatePath = false;
       wiz.mappingCache = {};
+      wiz.mappingFromSaved = false;
       enterHeaderStep(wiz);
+      tryAutoApplySavedMapping(wiz);
       renderWizard();
     },
     'wiz-pick-header-row': (el) => {
@@ -4710,6 +5156,10 @@
       const row = Number(el.dataset.row);
       if (!Number.isInteger(row) || row < 0 || row >= rows.length) return;
       wiz.headerRow = row;
+      const detected = detectHeaderRowCount(rows, row);
+      wiz.headerRowCount = detected;
+      wiz.headerRowCountAuto = detected > 1;
+      wiz.autoAppliedSaved = false;
       renderWizard();
     },
     'wiz-header-next': () => wizardHeaderNext(),
@@ -4844,6 +5294,19 @@
         return;
       }
       wiz.headerRow = n - 1;
+      const detected = detectHeaderRowCount(rows, wiz.headerRow);
+      wiz.headerRowCount = detected;
+      wiz.headerRowCountAuto = detected > 1;
+      wiz.autoAppliedSaved = false;
+      renderWizard();
+      return;
+    }
+    if (el.matches('#wiz-header-count')) {
+      const wiz = importWiz;
+      if (!wiz) return;
+      wiz.headerRowCount = clamp(Number(el.value) || 1, 1, 3);
+      wiz.headerRowCountAuto = false;
+      wiz.autoAppliedSaved = false;
       renderWizard();
       return;
     }
@@ -4863,6 +5326,7 @@
       const target = validUnitTarget(el.value);
       if (!key || !target) return;
       wiz.unitMapping[key] = target;
+      // «نیازمند تصمیم» ذخیره نمی‌شود؛ انتخاب واحد/مشترکات/هر دو در حافظه‌ی مرورگر می‌ماند
       saveUnitMappingEntry(key, target);
       refreshWizUnitUi();
       return;
@@ -4885,7 +5349,7 @@
       ui.taskFilters[key] = el.value;
       if (key === 'franchise' && ui.taskFilters.project !== 'all') {
         const p = getProject(ui.taskFilters.project);
-        if (!p || (el.value !== 'all' && p.franchiseId !== el.value)) ui.taskFilters.project = 'all';
+        if (!p || (el.value !== 'all' && !projectInUnit(p, el.value))) ui.taskFilters.project = 'all';
       }
       render();
       return;
@@ -4893,9 +5357,9 @@
     if (el.matches('[data-fufilter]')) {
       const key = el.dataset.fufilter;
       if (key === 'q') return;
-      if (key === 'franchise' || key === 'discipline' || key === 'actionStatus' || key === 'due') {
+      if (key === 'franchise' || key === 'discipline' || key === 'actionStatus' || key === 'priority' || key === 'due') {
         ui.followUpFilters[key] = el.value;
-        if (key === 'franchise' || key === 'discipline') ui.followUpFilters[key] = el.value || 'all';
+        if (key === 'franchise' || key === 'discipline' || key === 'priority') ui.followUpFilters[key] = el.value || 'all';
         render();
       }
       return;
