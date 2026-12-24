@@ -1,0 +1,31 @@
+[Unit]
+Description=ProjectYar server (Express + SQLite)
+Documentation=file:///opt/projectyar/server/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=projectyar
+Group=projectyar
+WorkingDirectory=/opt/projectyar/server
+EnvironmentFile=/opt/projectyar/server/.env
+ExecStart=/usr/bin/node /opt/projectyar/server/src/server.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+KillSignal=SIGTERM
+
+# محدودسازی‌های امنیتی
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/opt/projectyar/server/data /opt/projectyar/server/backups
+
+[Install]
+WantedBy=multi-user.target
